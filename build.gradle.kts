@@ -70,6 +70,8 @@ allprojects {
             content {
                 includeGroup("net.minecraft")
                 includeGroup("com.mojang")
+                // Mojang-patched libraries, such as the ones Spigot 26.4 depends on
+                includeVersionByRegex(".*", ".*", ".*-mojang")
             }
         }
         maven("https://repo.opencollab.dev/maven-snapshots/") {

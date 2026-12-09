@@ -24,7 +24,8 @@ dependencies {
         "mc-1-21", "mc-1-21-2", "mc-1-21-4", "mc-1-21-5", "mc-1-21-6", "mc-1-21-9",
         "mc-1-21-10-paper",
         "mc-1-21-11-spigot", "mc-1-21-11-paper",
-        "mc-26-1-spigot", "mc-26-1-paper"
+        "mc-26-1-spigot", "mc-26-1-paper",
+        "mc-26-4-spigot", "mc-26-4-paper"
     ).forEach { mapping ->
         compileOnly(project(":mappings:$mapping"))
         runtimeOnly(project(":mappings:$mapping", "remapped"))

@@ -28,55 +28,59 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 public final class MappingManager {
-    private static final List<IMapping> MAPPINGS = List.of(
-            new Mapping1_18(),
-            new Mapping1_18_2(),
-            new Mapping1_19(),
-            new Mapping1_19_1(),
-            new Mapping1_19_2(),
-            new Mapping1_19_3(),
-            new Mapping1_19_4(),
-            new Mapping1_20(),
-            new Mapping1_20_2(),
-            new Mapping1_20_4(),
-            new Mapping1_20_5(),
-            new Mapping1_21(),
-            new Mapping1_21_2(),
-            new Mapping1_21_4(),
-            new Mapping1_21_5(),
-            new Mapping1_21_6(),
-            new Mapping1_21_9(),
-            new PaperMapping1_21_10(),
-            new PaperMapping1_21_11(),
-            new SpigotMapping1_21_11(),
-            new PaperMapping26_1(),
-            new SpigotMapping26_1()
-    );
-
     public static Optional<IMapping> getMapping(Server server) {
-        Optional<String> spigotApiVersion = getSpigotApiVersion();
-        Optional<String> spigotMappingVersion = getSpigotMappingVersion(server);
-        Optional<String> paperMinecraftVersionId = getPaperMinecraftVersionId();
+        // Created on demand, so tests can load this class without the NMS classes the mappings link against
+        List<IMapping> mappings = List.of(
+                new Mapping1_18(),
+                new Mapping1_18_2(),
+                new Mapping1_19(),
+                new Mapping1_19_1(),
+                new Mapping1_19_2(),
+                new Mapping1_19_3(),
+                new Mapping1_19_4(),
+                new Mapping1_20(),
+                new Mapping1_20_2(),
+                new Mapping1_20_4(),
+                new Mapping1_20_5(),
+                new Mapping1_21(),
+                new Mapping1_21_2(),
+                new Mapping1_21_4(),
+                new Mapping1_21_5(),
+                new Mapping1_21_6(),
+                new Mapping1_21_9(),
+                new PaperMapping1_21_10(),
+                new PaperMapping1_21_11(),
+                new SpigotMapping1_21_11(),
+                new PaperMapping26_1(),
+                new SpigotMapping26_1(),
+                new PaperMapping26_4(),
+                new SpigotMapping26_4()
+        );
 
-        if (spigotApiVersion.isEmpty() && spigotMappingVersion.isEmpty() && paperMinecraftVersionId.isEmpty()) {
-            return Optional.empty();
-        }
+        return getMapping(mappings, getSpigotApiVersion(), getSpigotMappingVersion(server), getPaperMinecraftVersionId());
+    }
 
-        Predicate<IMapping> isSupportedSpigotApiVersion = mapping -> spigotApiVersion
+    static Optional<IMapping> getMapping(List<IMapping> mappings,
+                                         Optional<String> spigotApiVersion,
+                                         Optional<String> spigotMappingVersion,
+                                         Optional<String> paperMinecraftVersionId) {
+        Predicate<IMapping> isSupportedVersionId = mapping -> spigotApiVersion
                 .map(mapping::supportsSpigotApiVersion)
+                .orElse(false)
+                || paperMinecraftVersionId
+                .map(mapping::supportsPaperMinecraftVersionId)
                 .orElse(false);
         Predicate<IMapping> isSupportedSpigotMapping = mapping -> spigotMappingVersion
                 .map(mapping.getSpigotMappingVersions()::contains)
                 .orElse(false);
-        Predicate<IMapping> isSupportedPaperMapping = mapping -> paperMinecraftVersionId
-                .map(mapping::supportsPaperMinecraftVersionId)
-                .orElse(false);
 
-        return MAPPINGS.stream()
-                .filter(mapping -> isSupportedSpigotApiVersion.test(mapping) // Needs to be before mapping because mapping for 26.1 & 26.2 is the same
-                        || isSupportedSpigotMapping.test(mapping)
-                        || isSupportedPaperMapping.test(mapping))
-                .findFirst();
+        // Spigot 26.1 and newer share one mappings hash, so a version id match must win over a hash match
+        return mappings.stream()
+                .filter(isSupportedVersionId)
+                .findFirst()
+                .or(() -> mappings.stream()
+                        .filter(isSupportedSpigotMapping)
+                        .findFirst());
     }
 
     @SuppressWarnings({"deprecation"})
