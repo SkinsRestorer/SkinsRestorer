@@ -59,8 +59,6 @@ import org.incendo.cloud.processors.cooldown.profile.CooldownProfileFactory;
 import org.incendo.cloud.processors.requirements.RequirementPostprocessor;
 import org.incendo.cloud.processors.requirements.annotation.RequirementBindings;
 import org.incendo.cloud.services.type.ConsumerService;
-import org.incendo.cloud.translations.TranslationBundle;
-import org.incendo.cloud.translations.minecraft.extras.MinecraftExtrasTranslationBundle;
 import org.jetbrains.annotations.NotNull;
 
 import javax.inject.Inject;
@@ -134,8 +132,8 @@ public class SRCommandManager {
             brigadierManager.settings().set(BrigadierSetting.FORCE_EXECUTABLE, true);
         }
 
-        commandManager.captionRegistry().registerProvider(TranslationBundle.core(SRCommandSender::getLocale));
-        commandManager.captionRegistry().registerProvider(MinecraftExtrasTranslationBundle.minecraftExtras(SRCommandSender::getLocale));
+        commandManager.captionRegistry().registerProvider(SRTranslationBundle.core(SRCommandSender::getLocale));
+        commandManager.captionRegistry().registerProvider(SRTranslationBundle.minecraftExtras(SRCommandSender::getLocale));
 
         MinecraftExceptionHandler
                 .create(ComponentHelper::commandSenderToAudience)
