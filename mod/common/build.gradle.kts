@@ -1,6 +1,6 @@
 plugins {
     id("sr.base-logic")
-    id("dev.architectury.loom-no-remap") version "1.17.480"
+    id("dev.architectury.loom-no-remap") version "1.17.495"
 }
 
 base {
@@ -32,4 +32,7 @@ dependencies {
             exclude("com.google.errorprone")
         }
     }
+
+    // Brigadier support for the mod command manager, Minecraft provides Brigadier itself
+    implementation(libs.cloud.brigadier)
 }

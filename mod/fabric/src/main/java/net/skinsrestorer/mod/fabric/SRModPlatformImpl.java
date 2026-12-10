@@ -17,7 +17,9 @@
  */
 package net.skinsrestorer.mod.fabric;
 
+import com.mojang.brigadier.CommandDispatcher;
 import me.lucko.fabric.api.permissions.v0.Permissions;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -36,13 +38,8 @@ import net.minecraft.server.permissions.PermissionLevel;
 import net.skinsrestorer.mod.SRModPlatform;
 import net.skinsrestorer.shared.info.Platform;
 import net.skinsrestorer.shared.info.PluginInfo;
-import net.skinsrestorer.shared.subjects.SRCommandSender;
 import net.skinsrestorer.shared.subjects.permissions.Permission;
 import net.skinsrestorer.shared.utils.Tristate;
-import org.incendo.cloud.CommandManager;
-import org.incendo.cloud.SenderMapper;
-import org.incendo.cloud.execution.ExecutionCoordinator;
-import org.incendo.cloud.fabric.FabricServerCommandManager;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -97,9 +94,8 @@ public class SRModPlatformImpl implements SRModPlatform {
     }
 
     @Override
-    public CommandManager<SRCommandSender> createCommandManager(ExecutionCoordinator<SRCommandSender> executionCoordinator,
-                                                                SenderMapper<CommandSourceStack, SRCommandSender> senderMapper) {
-        return new FabricServerCommandManager<>(executionCoordinator, senderMapper);
+    public void registerCommandListener(Consumer<CommandDispatcher<CommandSourceStack>> listener) {
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> listener.accept(dispatcher));
     }
 
     @Override

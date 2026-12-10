@@ -32,6 +32,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.skinsrestorer.api.property.SkinProperty;
 import net.skinsrestorer.mod.mixin.PlayerAccessor;
 import net.skinsrestorer.shared.api.SkinApplierAccess;
@@ -193,7 +194,8 @@ public class SkinApplierMod implements SkinApplierAccess<ServerPlayer> {
         if (refreshProvider.test(() -> new ViaPacketData(
                 player.getUUID(),
                 player.level().registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).getId(player.level().dimensionType()),
-                spawnInfo.seed(),
+                // 26.4 removed the hashed seed from the spawn info, but older clients behind ViaVersion still need it
+                BiomeManager.obfuscateSeed(world.getSeed()),
                 spawnInfo.gameType().getId(),
                 spawnInfo.isFlat()
         ))) {

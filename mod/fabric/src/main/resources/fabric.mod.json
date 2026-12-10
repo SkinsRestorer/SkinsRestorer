@@ -34,10 +34,9 @@
   },
   "depends": {
     "fabricloader": ">=0.16.0",
-    "minecraft": "~26.3",
+    "minecraft": "~26.4",
     "java": ">=25",
     "fabric-api": "*",
-    "cloud": "*",
     "fabric-permissions-api-v0": "*"
   }
 }

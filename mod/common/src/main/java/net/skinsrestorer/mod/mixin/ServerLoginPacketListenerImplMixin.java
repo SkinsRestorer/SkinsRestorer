@@ -42,7 +42,7 @@ public class ServerLoginPacketListenerImplMixin {
     @Shadow
     private volatile ServerLoginPacketListenerImpl.State state;
     @Shadow
-    private @Nullable GameProfile authenticatedProfile;
+    private @Nullable GameProfile resolvedUserProfile;
 
     @WrapMethod(method = "finishLoginAndWaitForClient")
     private void skinsrestorerOnLoginFinish(GameProfile gameProfile, Operation<Void> original) {
@@ -56,7 +56,7 @@ public class ServerLoginPacketListenerImplMixin {
         Thread thread = new Thread("SkinsRestorer Login Handler #" + UNIQUE_THREAD_ID.incrementAndGet()) {
             public void run() {
                 GameProfile newProfile = listener.join(gameProfile);
-                authenticatedProfile = newProfile;
+                resolvedUserProfile = newProfile;
                 original.call(newProfile);
             }
         };

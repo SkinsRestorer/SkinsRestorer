@@ -35,6 +35,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.skinsrestorer.api.property.SkinProperty;
+import net.skinsrestorer.mod.command.SRModCommandManager;
 import net.skinsrestorer.mod.gui.ModGUI;
 import net.skinsrestorer.mod.utils.SoundUtil;
 import net.skinsrestorer.mod.wrapper.WrapperMod;
@@ -86,12 +87,14 @@ public class SRModAdapter implements SRServerAdapter {
     @Override
     public CommandManager<SRCommandSender> createCommandManager() {
         WrapperMod wrapper = injector.getSingleton(WrapperMod.class);
-        return SRModPlatform.INSTANCE.createCommandManager(
+        SRModCommandManager commandManager = new SRModCommandManager(
                 ExecutionCoordinator.asyncCoordinator(),
                 SenderMapper.create(
                         wrapper::commandSender,
                         wrapper::unwrap
                 ));
+        SRModPlatform.INSTANCE.registerCommandListener(commandManager::registerCommands);
+        return commandManager;
     }
 
     @Override

@@ -1,7 +1,7 @@
 plugins {
     id("sr.base-logic")
     id("com.gradleup.shadow")
-    id("dev.architectury.loom-no-remap") version "1.17.480"
+    id("dev.architectury.loom-no-remap") version "1.17.495"
 }
 
 base {
@@ -35,10 +35,6 @@ dependencies {
     minecraft("net.minecraft:minecraft:${rootProject.property("modMcVersion")}")
 
     neoForge("net.neoforged:neoforge:${rootProject.property("neoforge_version")}")
-
-    // Cloud command framework for NeoForge
-    implementation("org.incendo:cloud-neoforge:${rootProject.property("cloud_neoforge_version")}")
-    include("org.incendo:cloud-neoforge:${rootProject.property("cloud_neoforge_version")}")
 
     implementation(project(path = ":skinsrestorer-mod-common")) { isTransitive = false }
     shadowBundle(

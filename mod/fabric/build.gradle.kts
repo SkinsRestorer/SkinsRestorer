@@ -1,7 +1,7 @@
 plugins {
     id("sr.base-logic")
     id("com.gradleup.shadow")
-    id("dev.architectury.loom-no-remap") version "1.17.480"
+    id("dev.architectury.loom-no-remap") version "1.17.495"
 }
 
 base {
@@ -27,10 +27,6 @@ dependencies {
     // Fabric API
     implementation("net.fabricmc.fabric-api:fabric-api:${rootProject.property("fabric_api_version")}")
     include("net.fabricmc.fabric-api:fabric-api:${rootProject.property("fabric_api_version")}")
-
-    // Cloud command framework for Fabric
-    implementation("org.incendo:cloud-fabric:${rootProject.property("cloud_fabric_version")}")
-    include("org.incendo:cloud-fabric:${rootProject.property("cloud_fabric_version")}")
 
     // Fabric permissions API
     implementation("me.lucko:fabric-permissions-api:${rootProject.property("fabric_permissions_api_version")}")

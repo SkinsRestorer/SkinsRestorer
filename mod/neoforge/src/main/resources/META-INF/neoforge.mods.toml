@@ -25,14 +25,7 @@ side = "BOTH"
 [[dependencies.skinsrestorer]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.3,)"
-ordering = "NONE"
-side = "BOTH"
-
-[[dependencies.skinsrestorer]]
-modId = "cloud"
-type = "required"
-versionRange = "[1.0,)"
+versionRange = "[26.4,)"
 ordering = "NONE"
 side = "BOTH"
 

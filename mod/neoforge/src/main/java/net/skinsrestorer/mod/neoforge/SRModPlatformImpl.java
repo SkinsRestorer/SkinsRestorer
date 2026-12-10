@@ -17,6 +17,7 @@
  */
 package net.skinsrestorer.mod.neoforge;
 
+import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -29,6 +30,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -40,13 +42,8 @@ import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
 import net.skinsrestorer.mod.SRModPlatform;
 import net.skinsrestorer.shared.info.Platform;
 import net.skinsrestorer.shared.info.PluginInfo;
-import net.skinsrestorer.shared.subjects.SRCommandSender;
 import net.skinsrestorer.shared.subjects.permissions.Permission;
 import net.skinsrestorer.shared.utils.Tristate;
-import org.incendo.cloud.CommandManager;
-import org.incendo.cloud.SenderMapper;
-import org.incendo.cloud.execution.ExecutionCoordinator;
-import org.incendo.cloud.neoforge.NeoForgeServerCommandManager;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -108,9 +105,8 @@ public class SRModPlatformImpl implements SRModPlatform {
     }
 
     @Override
-    public CommandManager<SRCommandSender> createCommandManager(ExecutionCoordinator<SRCommandSender> executionCoordinator,
-                                                                SenderMapper<CommandSourceStack, SRCommandSender> senderMapper) {
-        return new NeoForgeServerCommandManager<>(executionCoordinator, senderMapper);
+    public void registerCommandListener(Consumer<CommandDispatcher<CommandSourceStack>> listener) {
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> listener.accept(event.getDispatcher()));
     }
 
     @Override

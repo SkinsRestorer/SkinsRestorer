@@ -17,6 +17,7 @@
  */
 package net.skinsrestorer.mod;
 
+import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -24,12 +25,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.skinsrestorer.shared.info.Platform;
-import net.skinsrestorer.shared.subjects.SRCommandSender;
 import net.skinsrestorer.shared.subjects.permissions.Permission;
 import net.skinsrestorer.shared.utils.Tristate;
-import org.incendo.cloud.CommandManager;
-import org.incendo.cloud.SenderMapper;
-import org.incendo.cloud.execution.ExecutionCoordinator;
 
 import net.skinsrestorer.shared.info.PluginInfo;
 
@@ -53,8 +50,10 @@ public interface SRModPlatform {
 
     Platform getPlatform();
 
-    CommandManager<SRCommandSender> createCommandManager(ExecutionCoordinator<SRCommandSender> executionCoordinator,
-                                                         SenderMapper<CommandSourceStack, SRCommandSender> senderMapper);
+    /**
+     * Calls the listener each time the server builds its command dispatcher, so commands can be added to it.
+     */
+    void registerCommandListener(Consumer<CommandDispatcher<CommandSourceStack>> listener);
 
     Tristate test(CommandSourceStack stack, Permission permission);
 

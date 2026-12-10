@@ -12,6 +12,7 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "CommandBoxMixin",
     "PlayerAccessor",
     "ServerLoginPacketListenerImplMixin"
   ]
