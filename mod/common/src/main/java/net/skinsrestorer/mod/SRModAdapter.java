@@ -56,6 +56,7 @@ import org.incendo.cloud.execution.ExecutionCoordinator;
 import javax.inject.Inject;
 import java.io.InputStream;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -64,9 +65,15 @@ public class SRModAdapter implements SRServerAdapter {
     @SuppressWarnings("MismatchedQueryAndUpdateOfCollection")
     private static final List<Object> REFERENCES_TO_PREVENT_GC = new ArrayList<>();
     private final Injector injector;
+    // The scheduler only times tasks and hands them to the executor. Tasks can block while they wait
+    // for other async tasks, such as batched Mojang requests, so they must not share one thread.
     private final ScheduledExecutorService asyncScheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform()
             .daemon()
-            .name("SkinsRestorer-Async")
+            .name("SkinsRestorer-Scheduler")
+            .factory());
+    private final ExecutorService asyncExecutor = Executors.newCachedThreadPool(Thread.ofPlatform()
+            .daemon()
+            .name("SkinsRestorer-Async-", 0)
             .factory());
 
     @Inject
@@ -99,12 +106,12 @@ public class SRModAdapter implements SRServerAdapter {
 
     @Override
     public void runAsync(Runnable runnable) {
-        asyncScheduler.schedule(runnable, 0, TimeUnit.MILLISECONDS);
+        asyncExecutor.execute(runnable);
     }
 
     @Override
     public void runAsyncDelayed(Runnable runnable, long delay, TimeUnit timeUnit) {
-        asyncScheduler.schedule(runnable, delay, timeUnit);
+        asyncScheduler.schedule(() -> asyncExecutor.execute(runnable), delay, timeUnit);
     }
 
     @Override
@@ -179,7 +186,7 @@ public class SRModAdapter implements SRServerAdapter {
 
     @Override
     public void runRepeatAsync(Runnable runnable, long delay, long interval, TimeUnit timeUnit) {
-        asyncScheduler.scheduleWithFixedDelay(runnable, delay, interval, timeUnit);
+        asyncScheduler.scheduleWithFixedDelay(() -> asyncExecutor.execute(runnable), delay, interval, timeUnit);
     }
 
     @Override
@@ -195,6 +202,7 @@ public class SRModAdapter implements SRServerAdapter {
     @Override
     public void shutdownCleanup() {
         asyncScheduler.shutdown();
+        asyncExecutor.shutdown();
         REFERENCES_TO_PREVENT_GC.clear();
     }
 
