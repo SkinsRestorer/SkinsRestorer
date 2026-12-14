@@ -87,6 +87,7 @@ public class SRCommandManager {
                             AdapterReference reference, PlayerStorageImpl playerStorage) {
         this.commandManager = platform.createCommandManager();
         this.annotationParser = new AnnotationParser<>(commandManager, SRCommandSender.class);
+        annotationParser.argumentAssembler(new PermissionCheckedArgumentAssembler<>(commandManager, annotationParser.argumentAssembler()));
         StorageBackendRepository storageRepository = new StorageBackendRepository(reference);
         CooldownRepository<SRCommandSender> cooldownRepository = CooldownRepository.mapping(
                 sender -> {
