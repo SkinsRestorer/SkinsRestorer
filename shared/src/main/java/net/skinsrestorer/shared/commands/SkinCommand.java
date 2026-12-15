@@ -37,6 +37,7 @@ import net.skinsrestorer.shared.commands.library.annotations.CommandDescription;
 import net.skinsrestorer.shared.commands.library.annotations.CommandPermission;
 import net.skinsrestorer.shared.commands.library.annotations.RootDescription;
 import net.skinsrestorer.shared.commands.library.annotations.SRCooldownGroup;
+import net.skinsrestorer.shared.commands.library.annotations.UndismissedOfflineModeWarning;
 import net.skinsrestorer.shared.config.AdvancedConfig;
 import net.skinsrestorer.shared.config.CommandConfig;
 import net.skinsrestorer.shared.connections.RecommendationsState;
@@ -546,6 +547,7 @@ public final class SkinCommand {
     }
 
     @Command("notification ignore-cracked-client")
+    @UndismissedOfflineModeWarning
     private void onIgnoreCrackedClient(SRPlayer player) {
         playerStorage.setOfflineModeWarningDismissed(player.getUniqueId(), true);
         player.sendMessage(Message.SUCCESS_OFFLINE_MODE_SKIN_WARNING_IGNORED);

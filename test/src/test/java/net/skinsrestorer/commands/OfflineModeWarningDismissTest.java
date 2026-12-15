@@ -42,14 +42,18 @@ import net.skinsrestorer.shared.subjects.permissions.SkinPermissionManager;
 import org.incendo.cloud.CommandManager;
 import org.incendo.cloud.execution.ExecutionCoordinator;
 import org.incendo.cloud.internal.CommandRegistrationHandler;
+import org.incendo.cloud.suggestion.Suggestion;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,9 +71,9 @@ class OfflineModeWarningDismissTest {
         SkinsRestorerLocale locale = mock(SkinsRestorerLocale.class);
         when(locale.getMessageRequired(any(), any(Message.class))).thenReturn(new ComponentString("{\"text\":\"\"}"));
 
-        SRCommandManager srManager = new SRCommandManager(platform, mock(SRLogger.class), locale,
-                mock(SettingsManager.class), new AdapterReference());
         playerStorage = mock(PlayerStorageImpl.class);
+        SRCommandManager srManager = new SRCommandManager(platform, mock(SRLogger.class), locale,
+                mock(SettingsManager.class), new AdapterReference(), playerStorage);
         srManager.registerCommand(new SkinCommand(platform, mock(SRPlugin.class), mock(SettingsManager.class),
                 mock(SkinStorageImpl.class), playerStorage, locale, mock(SRLogger.class), mock(SharedSkinApplier.class),
                 mock(MineSkinAPI.class), srManager, mock(RecommendationsState.class), mock(SkinPermissionManager.class),
@@ -88,14 +92,33 @@ class OfflineModeWarningDismissTest {
     }
 
     @Test
-    void dismissingTwiceStillSucceeds() {
+    void dismissingAgainStillConfirms() {
         SRPlayer player = playerWithoutPermissions();
         when(playerStorage.isOfflineModeWarningDismissed(player.getUniqueId())).thenReturn(true);
 
-        cloudManager.commandExecutor().executeCommand(player, IGNORE_COMMAND).join();
-        cloudManager.commandExecutor().executeCommand(player, IGNORE_COMMAND).join();
+        // Cloud still completes the future with the handled exception
+        cloudManager.commandExecutor().executeCommand(player, IGNORE_COMMAND).exceptionally(throwable -> null).join();
 
-        verify(player, times(2)).sendMessage(Message.SUCCESS_OFFLINE_MODE_SKIN_WARNING_IGNORED);
+        verify(player).sendMessage(Message.SUCCESS_OFFLINE_MODE_SKIN_WARNING_IGNORED);
+        verify(playerStorage, never()).setOfflineModeWarningDismissed(any(), anyBoolean());
+    }
+
+    @Test
+    void suggestsCommandOnlyUntilDismissed() {
+        SRPlayer player = playerWithoutPermissions();
+
+        assertEquals(List.of("ignore-cracked-client"), suggest(player, "skin notification "));
+
+        when(playerStorage.isOfflineModeWarningDismissed(player.getUniqueId())).thenReturn(true);
+
+        assertEquals(List.of(), suggest(player, "skin notification "));
+        assertEquals(List.of(), suggest(player, "skin "));
+    }
+
+    private List<String> suggest(SRCommandSender sender, String input) {
+        return cloudManager.suggestionFactory().suggestImmediately(sender, input).list().stream()
+                .map(Suggestion::suggestion)
+                .toList();
     }
 
     private static SRPlayer playerWithoutPermissions() {

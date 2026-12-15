@@ -27,6 +27,7 @@ import net.skinsrestorer.shared.commands.library.types.PlayerSelectorArgumentPar
 import net.skinsrestorer.shared.config.ProxyConfig;
 import net.skinsrestorer.shared.log.SRLogger;
 import net.skinsrestorer.shared.plugin.SRPlatformAdapter;
+import net.skinsrestorer.shared.storage.PlayerStorageImpl;
 import net.skinsrestorer.shared.storage.adapter.AdapterReference;
 import net.skinsrestorer.shared.storage.adapter.StorageAdapter;
 import net.skinsrestorer.shared.subjects.SRCommandSender;
@@ -44,8 +45,10 @@ import org.incendo.cloud.annotations.AnnotationParser;
 import org.incendo.cloud.brigadier.BrigadierManagerHolder;
 import org.incendo.cloud.brigadier.BrigadierSetting;
 import org.incendo.cloud.brigadier.CloudBrigadierManager;
+import org.incendo.cloud.component.CommandComponent;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.exception.InvalidCommandSenderException;
+import org.incendo.cloud.exception.NoPermissionException;
 import org.incendo.cloud.key.CloudKey;
 import org.incendo.cloud.minecraft.extras.MinecraftExceptionHandler;
 import org.incendo.cloud.minecraft.extras.caption.ComponentCaptionFormatter;
@@ -70,9 +73,12 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 public class SRCommandManager {
     public static final CloudKey<String> BUKKIT_DESCRIPTION = CloudKey.of("bukkit_description", String.class);
+    private static final CloudKey<Void> UNDISMISSED_OFFLINE_MODE_WARNING_PERMISSION = CloudKey.of(
+            "undismissed_offline_mode_warning");
     @Getter
     private final CommandManager<SRCommandSender> commandManager;
     private final AnnotationParser<SRCommandSender> annotationParser;
@@ -81,7 +87,7 @@ public class SRCommandManager {
     @SuppressWarnings({"unchecked", "resource"})
     @Inject
     public SRCommandManager(SRPlatformAdapter platform, SRLogger logger, SkinsRestorerLocale locale, SettingsManager settingsManager,
-                            AdapterReference reference) {
+                            AdapterReference reference, PlayerStorageImpl playerStorage) {
         this.commandManager = platform.createCommandManager();
         this.annotationParser = new AnnotationParser<>(commandManager, SRCommandSender.class);
         annotationParser.argumentAssembler(new PermissionCheckedArgumentAssembler<>(commandManager, annotationParser.argumentAssembler()));
@@ -142,6 +148,16 @@ public class SRCommandManager {
                         ComponentHelper.convertJsonToComponent(ctx.exception().getMessageSupplier().apply(locale)))
                 .captionFormatter(ComponentCaptionFormatter.miniMessage())
                 .registerTo(commandManager);
+        // Cloud reports a dismissed player's missing permission for the whole /skin tree, so match the input instead
+        commandManager.exceptionController().registerHandler(NoPermissionException.class, ctx -> {
+            if (!(ctx.context().sender() instanceof SRPlayer player)
+                    || !isUndismissedWarningCommand(ctx.context().rawInput().input())) {
+                throw ctx.exception();
+            }
+
+            // The player already dismissed the warning and clicked [ignore] again
+            player.sendMessage(Message.SUCCESS_OFFLINE_MODE_SKIN_WARNING_IGNORED);
+        });
 
         commandManager.registerCommandPostProcessor(s -> {
             if (!(s.commandContext().sender() instanceof SRProxyPlayer proxyPlayer)) {
@@ -183,6 +199,14 @@ public class SRCommandManager {
                 ))
         );
         annotationParser.registerBuilderModifier(
+                UndismissedOfflineModeWarning.class,
+                (annotation, builder) -> builder.permission(PredicatePermission.of(
+                        UNDISMISSED_OFFLINE_MODE_WARNING_PERMISSION,
+                        sender -> sender instanceof SRPlayer player
+                                && !playerStorage.isOfflineModeWarningDismissed(player.getUniqueId())
+                ))
+        );
+        annotationParser.registerBuilderModifier(
                 CommandDescription.class,
                 (commandDescription, builder) -> builder.commandDescription(Description.of(commandDescription.value().getKey()))
         );
@@ -211,6 +235,19 @@ public class SRCommandManager {
 
     public void registerCommand(Object command) {
         annotationParser.parse(command);
+    }
+
+    private boolean isUndismissedWarningCommand(String input) {
+        List<String> tokens = List.of(input.trim().split("\\s+"));
+        return commandManager.commands().stream()
+                .filter(command -> command.commandPermission().permissionString()
+                        .equals(UNDISMISSED_OFFLINE_MODE_WARNING_PERMISSION.name()))
+                .anyMatch(command -> {
+                    List<String> literals = command.components().stream().map(CommandComponent::name).toList();
+                    // Skip the root, so any alias of the root command matches
+                    return literals.size() == tokens.size() && IntStream.range(1, literals.size())
+                            .allMatch(i -> literals.get(i).equalsIgnoreCase(tokens.get(i)));
+                });
     }
 
     @SuppressWarnings("DataFlowIssue")

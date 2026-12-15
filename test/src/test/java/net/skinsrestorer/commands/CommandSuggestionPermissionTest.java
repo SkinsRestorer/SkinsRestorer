@@ -24,6 +24,7 @@ import net.skinsrestorer.shared.commands.library.SRCommandManager;
 import net.skinsrestorer.shared.commands.library.annotations.CommandPermission;
 import net.skinsrestorer.shared.log.SRLogger;
 import net.skinsrestorer.shared.plugin.SRPlatformAdapter;
+import net.skinsrestorer.shared.storage.PlayerStorageImpl;
 import net.skinsrestorer.shared.storage.adapter.AdapterReference;
 import net.skinsrestorer.shared.subjects.SRCommandSender;
 import net.skinsrestorer.shared.subjects.SRPlayer;
@@ -62,7 +63,7 @@ class CommandSuggestionPermissionTest {
         when(platform.getOnlinePlayers(any())).thenReturn(List.of(target));
 
         SRCommandManager srManager = new SRCommandManager(platform, mock(SRLogger.class), mock(SkinsRestorerLocale.class),
-                mock(SettingsManager.class), new AdapterReference());
+                mock(SettingsManager.class), new AdapterReference(), mock(PlayerStorageImpl.class));
         srManager.registerCommand(new TestCommand());
         cloudManager = srManager.getCommandManager();
     }
