@@ -133,7 +133,17 @@ jobs:
         git update-ref "refs/tags/$RELEASE_TAG" HEAD
         # Generate again when the notes break the length limits. The last attempt trims them instead.
         for attempt in 1 2 3; do
-          communique generate "$RELEASE_TAG" --tag-pattern '[0-9]*' --output "$RUNNER_TEMP/communique.md"
+          if ! communique generate "$RELEASE_TAG" --tag-pattern '[0-9]*' --output "$RUNNER_TEMP/communique.md" 2>"$RUNNER_TEMP/communique.err"; then
+            if grep -Fq "LLM API error: 402 " "$RUNNER_TEMP/communique.err"; then
+              echo "billing_blocked=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::OpenRouter returned HTTP 402. Check credits and key limits."
+              echo "OpenRouter billing blocked AI highlights (HTTP 402). Kept the changelog and skipped the Discord announcement." >> "$GITHUB_STEP_SUMMARY"
+              echo "See the full changelog below." > "$RUNNER_TEMP/release-highlights.md"
+              break
+            fi
+            cat "$RUNNER_TEMP/communique.err" >&2
+            exit 1
+          fi
           if [ "$attempt" = 3 ]; then
             python3 .github/scripts/release_notes.py highlights --trim "$RUNNER_TEMP/communique.md" > "$RUNNER_TEMP/release-highlights.md"
           elif python3 .github/scripts/release_notes.py highlights "$RUNNER_TEMP/communique.md" > "$RUNNER_TEMP/release-highlights.md"; then
@@ -329,6 +339,7 @@ jobs:
         HANGAR_CHANGELOG: ${{ steps.release_notes.outputs.notes }}
 
     - name: Announce release on Discord
+      if: steps.release_notes.outputs.billing_blocked != 'true'
       uses: tsickert/discord-webhook@v7.0.0
       with:
         webhook-url: ${{ secrets.WEBHOOK_URL }}
