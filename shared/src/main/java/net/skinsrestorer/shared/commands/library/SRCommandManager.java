@@ -20,6 +20,7 @@ package net.skinsrestorer.shared.commands.library;
 import ch.jalu.configme.SettingsManager;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.skinsrestorer.api.property.SkinVariant;
 import net.skinsrestorer.shared.commands.library.annotations.*;
@@ -238,19 +239,20 @@ public class SRCommandManager {
 
     // Some of Cloud's own captions use camelCase variables (<acceptableValues>, <stringMode>), but MiniMessage only
     // accepts lower case placeholder names and lowercases tag names when it parses the caption.
+    // Plain values are often the sender's own input, so they are inserted as text instead of being parsed as tags.
     private static ComponentCaptionFormatter<SRCommandSender> miniMessageCaptionFormatter() {
         ComponentCaptionFormatter<SRCommandSender> miniMessage = ComponentCaptionFormatter.miniMessage();
         return (captionKey, recipient, caption, variables) -> miniMessage.formatCaption(captionKey, recipient, caption,
-                variables.stream().map(SRCommandManager::withLowerCaseKey).toList());
+                variables.stream().map(SRCommandManager::toMiniMessageVariable).toList());
     }
 
-    private static CaptionVariable withLowerCaseKey(CaptionVariable variable) {
+    private static CaptionVariable toMiniMessageVariable(CaptionVariable variable) {
         String key = variable.key().toLowerCase(Locale.ROOT);
         if (variable instanceof RichVariable richVariable) {
             return RichVariable.of(key, richVariable.component());
         }
 
-        return CaptionVariable.of(key, variable.value());
+        return RichVariable.of(key, Component.text(variable.value()));
     }
 
     public void registerCommand(Object command) {

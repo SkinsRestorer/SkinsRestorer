@@ -81,6 +81,15 @@ class CommandCaptionVariableTest {
     }
 
     @Test
+    void inputIsShownLiterallyInsteadOfParsedAsMiniMessage() {
+        String message = runAndGetMessage("test set <obf>fsaf");
+
+        assertTrue(message.contains("fsaf"), message);
+        assertTrue(message.contains("<obf>") || message.contains("\\u003cobf\\u003e"), message);
+        assertFalse(message.contains("\"obfuscated\":true"), message);
+    }
+
+    @Test
     void invalidQuotedStringShowsStringMode() {
         String message = runAndGetMessage("test say \"unclosed");
 
