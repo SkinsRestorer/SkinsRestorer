@@ -471,6 +471,10 @@ public final class SkinCommand {
     @SRCooldownGroup(COOLDOWN_GROUP_ID)
     private void onSkinFavouriteOther(SRCommandSender sender, PlayerSelector selector) {
         metricsCounter.increment(MetricsCounter.CommandType.SKIN_FAVOURITE);
+        if (favouritesDisabled(sender)) {
+            return;
+        }
+
         for (UUID target : selector.resolve(sender)) {
             Optional<SRPlayer> targetPlayer = adapter.getPlayer(sender, target);
             String targetName = targetPlayer.map(SRPlayer::getName).orElseGet(target::toString);
@@ -518,17 +522,21 @@ public final class SkinCommand {
     @SRCooldownGroup(COOLDOWN_GROUP_ID)
     private void onSkinFavouritesOther(SRCommandSender sender, PlayerSelector selector) {
         metricsCounter.increment(MetricsCounter.CommandType.SKIN_FAVOURITES);
+        if (favouritesDisabled(sender)) {
+            return;
+        }
+
         for (UUID target : selector.resolve(sender)) {
             List<FavouriteData> favouriteDataList = playerStorage.getFavouriteEntries(target, 0, Integer.MAX_VALUE);
             if (favouriteDataList.isEmpty()) {
-                sender.sendMessage(Message.ERROR_NO_HISTORY);
+                sender.sendMessage(Message.ERROR_NO_FAVOURITES);
                 return;
             }
 
             sender.sendMessage(Message.DIVIDER);
             for (FavouriteData favouriteData : favouriteDataList) {
                 var resolvedSkin = skinStorage.getSkinDataByIdentifier(favouriteData.getSkinIdentifier()).orElse(HardcodedSkins.STEVE.getProperty());
-                sender.sendMessage(Message.SUCCESS_HISTORY_LINE,
+                sender.sendMessage(Message.SUCCESS_FAVOURITES_LINE,
                         Placeholder.parsed("timestamp", SRHelpers.formatEpochSeconds(settings, favouriteData.getTimestamp(), sender.getLocale())),
                         Placeholder.parsed("skin_id", favouriteData.getSkinIdentifier().getIdentifier()),
                         Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(favouriteData.getSkinIdentifier()))),
@@ -538,6 +546,16 @@ public final class SkinCommand {
             }
             sender.sendMessage(Message.DIVIDER);
         }
+    }
+
+    private boolean favouritesDisabled(SRCommandSender sender) {
+        // A limit of 0 turns favourites off, so storage would silently drop the skin
+        if (settings.getProperty(CommandConfig.MAX_FAVOURITE_LENGTH) > 0) {
+            return false;
+        }
+
+        sender.sendMessage(Message.ERROR_FAVOURITES_DISABLED);
+        return true;
     }
 
     @Command("menu|gui")

@@ -76,6 +76,7 @@
   "skinsrestorer.error_ms_unknown": "MineSkin returned an unknown error.",
   "skinsrestorer.error_no_history": "You have no skin history.",
   "skinsrestorer.error_no_favourites": "You have no favourite skins.",
+  "skinsrestorer.error_favourites_disabled": "Favourite skins are disabled on this server.",
   "skinsrestorer.error_player_refresh_no_mapping": "SkinsRestorer does not support this Minecraft version. Ask the server administrator to update SkinsRestorer.",
   "skinsrestorer.not_connected_to_server": "<red>You are not connected to any server.",
   "skinsrestorer.divider": "<dark_aqua>----------------------------------------------",
