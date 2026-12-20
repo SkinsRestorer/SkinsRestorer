@@ -67,6 +67,13 @@ public class ServerConfig implements SettingsHolder {
             "This option requires database storage. It does not work with file storage."
     })
     public static final Property<Boolean> PROXY_MODE_API = newProperty("server.proxyMode.api", true);
+    @Comment({
+            "Enables compatibility with the SkinShuffle mod.",
+            "When enabled, SkinShuffle clients can hot-swap skins through SkinsRestorer without reconnecting.",
+            "On proxy setups, install SkinsRestorer on both the proxy and backend servers for full support."
+    })
+    public static final Property<Boolean> SKINSHUFFLE_SUPPORT = newProperty("server.skinShuffleSupport", true);
+
     @Override
     public void registerComments(CommentsConfiguration conf) {
         conf.setComment("server",

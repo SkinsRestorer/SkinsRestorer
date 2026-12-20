@@ -18,6 +18,9 @@
 package net.skinsrestorer.shared.plugin;
 
 public non-sealed interface SRServerPlatformInit extends SRPlatformInit {
+    default void initClientCompatibility(boolean proxyMode) {
+    }
+
     default void initMetricsJoinListener() {
     }
 
