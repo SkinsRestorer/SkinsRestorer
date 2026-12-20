@@ -4,10 +4,21 @@ pre-commit:
   commands:
     whitespace:
       run: git diff --cached --check
+    secrets:
+      run: |
+        command -v gitleaks >/dev/null 2>&1 || { echo 'Install Gitleaks 8.19 or later to scan staged changes.' >&2; exit 1; }
+        gitleaks git --staged --redact --no-banner
 
 pre-push:
   commands:
+    verify-push:
+      use_stdin: true
+      run: sh .lefthook/push.sh
+
+push-checks:
+  # The pre-push wrapper overrides this default with the actual updated paths.
+  files: git ls-files
+  commands:
     verify:
-      files: git diff --name-only @{upstream} HEAD
-      glob: "*.{java,gradle,kts}"
-      run: ./gradlew spotlessCheck
+      glob: ["*.java", "*.kt", "*.kts", "*.gradle", "*.groovy", "gradlew*", "gradle/**", "gradle.properties", "buildSrc/**", "config/**", "**/src/**", "src/**", "*.xml", "*.properties"]
+      run: ./gradlew spotlessCheck check
