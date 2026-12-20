@@ -45,6 +45,7 @@ import org.incendo.cloud.annotations.AnnotationParser;
 import org.incendo.cloud.brigadier.BrigadierManagerHolder;
 import org.incendo.cloud.brigadier.BrigadierSetting;
 import org.incendo.cloud.brigadier.CloudBrigadierManager;
+import org.incendo.cloud.caption.CaptionVariable;
 import org.incendo.cloud.component.CommandComponent;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.exception.InvalidCommandSenderException;
@@ -52,6 +53,7 @@ import org.incendo.cloud.exception.NoPermissionException;
 import org.incendo.cloud.key.CloudKey;
 import org.incendo.cloud.minecraft.extras.MinecraftExceptionHandler;
 import org.incendo.cloud.minecraft.extras.caption.ComponentCaptionFormatter;
+import org.incendo.cloud.minecraft.extras.caption.RichVariable;
 import org.incendo.cloud.parser.ParserDescriptor;
 import org.incendo.cloud.parser.standard.EnumParser;
 import org.incendo.cloud.permission.PredicatePermission;
@@ -68,6 +70,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -146,7 +149,7 @@ public class SRCommandManager {
                         ComponentHelper.convertJsonToComponent(locale.getMessageRequired(ctx.context().sender(), Message.ONLY_ALLOWED_ON_PLAYER)))
                 .handler(SRMessageException.class, (formatter, ctx) ->
                         ComponentHelper.convertJsonToComponent(ctx.exception().getMessageSupplier().apply(locale)))
-                .captionFormatter(ComponentCaptionFormatter.miniMessage())
+                .captionFormatter(miniMessageCaptionFormatter())
                 .registerTo(commandManager);
         // Cloud reports a dismissed player's missing permission for the whole /skin tree, so match the input instead
         commandManager.exceptionController().registerHandler(NoPermissionException.class, ctx -> {
@@ -231,6 +234,23 @@ public class SRCommandManager {
 
     private List<UUID> getCooldownUniqueIds(AdapterReference reference) throws StorageAdapter.StorageException {
         return reference.getOrDefaultThrowing(StorageAdapter::getAllCooldownProfiles, List.of());
+    }
+
+    // Some of Cloud's own captions use camelCase variables (<acceptableValues>, <stringMode>), but MiniMessage only
+    // accepts lower case placeholder names and lowercases tag names when it parses the caption.
+    private static ComponentCaptionFormatter<SRCommandSender> miniMessageCaptionFormatter() {
+        ComponentCaptionFormatter<SRCommandSender> miniMessage = ComponentCaptionFormatter.miniMessage();
+        return (captionKey, recipient, caption, variables) -> miniMessage.formatCaption(captionKey, recipient, caption,
+                variables.stream().map(SRCommandManager::withLowerCaseKey).toList());
+    }
+
+    private static CaptionVariable withLowerCaseKey(CaptionVariable variable) {
+        String key = variable.key().toLowerCase(Locale.ROOT);
+        if (variable instanceof RichVariable richVariable) {
+            return RichVariable.of(key, richVariable.component());
+        }
+
+        return CaptionVariable.of(key, variable.value());
     }
 
     public void registerCommand(Object command) {
