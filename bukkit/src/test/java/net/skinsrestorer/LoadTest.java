@@ -94,7 +94,10 @@ class LoadTest {
             when(pluginManager.getPlugins()).thenReturn(new JavaPlugin[0]);
             when(server.getPluginManager()).thenReturn(pluginManager);
             when(server.getMessenger()).thenReturn(mock(Messenger.class));
-            when(server.getUpdateFolderFile()).thenReturn(tempDir.toFile());
+            // Only used when the GitHub release check succeeds and finds an update. When api.github.com
+            // can't be reached or rate limits the runner, the update is never downloaded, so this
+            // stub must not fail the test as unnecessary.
+            lenient().when(server.getUpdateFolderFile()).thenReturn(tempDir.toFile());
 
             Bukkit.setServer(server);
 
