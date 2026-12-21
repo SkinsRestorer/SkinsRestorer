@@ -25,6 +25,8 @@ import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v1_14_4to1_15.packet.ClientboundPackets1_15;
 
+import java.util.NoSuchElementException;
+
 public final class ViaWorkaround {
     private ViaWorkaround() {
     }
@@ -53,7 +55,23 @@ public final class ViaWorkaround {
             packet.send(Protocol1_16To1_15_2.class);
             return false;
         } catch (Exception e) {
+            // The ViaBackwards protocol pipeline can be unavailable (for example on older servers
+            // without the 1.16->1.15 protocol registered). Fall back to the normal respawn packet
+            // instead of failing the skin refresh. Unexpected send failures propagate so callers
+            // log them through SRLogger as before.
+            if (hasMissingProtocolCause(e)) {
+                return true;
+            }
             throw new RuntimeException(e);
         }
+    }
+
+    private static boolean hasMissingProtocolCause(Throwable thrown) {
+        for (Throwable cause = thrown; cause != null; cause = cause.getCause()) {
+            if (cause instanceof NoSuchElementException) {
+                return true;
+            }
+        }
+        return false;
     }
 }
