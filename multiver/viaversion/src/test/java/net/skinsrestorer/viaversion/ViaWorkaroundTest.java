@@ -27,19 +27,13 @@ import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.exception.InformativeException;
 import com.viaversion.viaversion.protocols.v1_14_4to1_15.packet.ClientboundPackets1_15;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 
 import java.util.NoSuchElementException;
 import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class ViaWorkaroundTest {
     private static final UUID PLAYER_ID = UUID.randomUUID();
@@ -47,49 +41,75 @@ class ViaWorkaroundTest {
 
     @Test
     void fallsBackToNormalRespawnWhenProtocolPipelineIsMissing() {
-        ViaManager viaManager = mock(ViaManager.class);
-        ConnectionManager connectionManager = mock(ConnectionManager.class);
-        UserConnection connection = mock(UserConnection.class);
-        ProtocolInfo protocolInfo = mock(ProtocolInfo.class);
-        PacketWrapper packet = mock(PacketWrapper.class);
+        ViaManager viaManager = Mockito.mock(ViaManager.class);
+        ConnectionManager connectionManager = Mockito.mock(ConnectionManager.class);
+        UserConnection connection = Mockito.mock(UserConnection.class);
+        ProtocolInfo protocolInfo = Mockito.mock(ProtocolInfo.class);
+        PacketWrapper packet = Mockito.mock(PacketWrapper.class);
 
-        when(viaManager.getConnectionManager()).thenReturn(connectionManager);
-        when(connectionManager.getConnectedClient(PLAYER_ID)).thenReturn(connection);
-        when(connection.getProtocolInfo()).thenReturn(protocolInfo);
-        when(protocolInfo.protocolVersion()).thenReturn(ProtocolVersion.v1_12_2);
-        doThrow(new InformativeException(new NoSuchElementException(Protocol1_16To1_15_2.class.getName())))
+        Mockito.when(viaManager.getConnectionManager()).thenReturn(connectionManager);
+        Mockito.when(connectionManager.getConnectedClient(PLAYER_ID)).thenReturn(connection);
+        Mockito.when(connection.getProtocolInfo()).thenReturn(protocolInfo);
+        Mockito.when(protocolInfo.protocolVersion()).thenReturn(ProtocolVersion.v1_12_2);
+        Mockito.doThrow(new InformativeException(new NoSuchElementException(Protocol1_16To1_15_2.class.getName())))
                 .when(packet).send(Protocol1_16To1_15_2.class);
 
-        try (MockedStatic<Via> via = mockStatic(Via.class);
-             MockedStatic<PacketWrapper> wrapper = mockStatic(PacketWrapper.class)) {
+        try (MockedStatic<Via> via = Mockito.mockStatic(Via.class);
+             MockedStatic<PacketWrapper> wrapper = Mockito.mockStatic(PacketWrapper.class)) {
             via.when(Via::getManager).thenReturn(viaManager);
             wrapper.when(() -> PacketWrapper.create(ClientboundPackets1_15.RESPAWN, connection)).thenReturn(packet);
 
-            assertTrue(ViaWorkaround.sendCustomPacketVia(PACKET_DATA),
+            Assertions.assertTrue(ViaWorkaround.sendCustomPacketVia(PACKET_DATA),
                     "a missing ViaBackwards protocol must fall back to the normal respawn packet");
         }
     }
 
     @Test
     void sendsPacketDirectlyWhenProtocolPipelineIsAvailable() {
-        ViaManager viaManager = mock(ViaManager.class);
-        ConnectionManager connectionManager = mock(ConnectionManager.class);
-        UserConnection connection = mock(UserConnection.class);
-        ProtocolInfo protocolInfo = mock(ProtocolInfo.class);
-        PacketWrapper packet = mock(PacketWrapper.class);
+        ViaManager viaManager = Mockito.mock(ViaManager.class);
+        ConnectionManager connectionManager = Mockito.mock(ConnectionManager.class);
+        UserConnection connection = Mockito.mock(UserConnection.class);
+        ProtocolInfo protocolInfo = Mockito.mock(ProtocolInfo.class);
+        PacketWrapper packet = Mockito.mock(PacketWrapper.class);
 
-        when(viaManager.getConnectionManager()).thenReturn(connectionManager);
-        when(connectionManager.getConnectedClient(PLAYER_ID)).thenReturn(connection);
-        when(connection.getProtocolInfo()).thenReturn(protocolInfo);
-        when(protocolInfo.protocolVersion()).thenReturn(ProtocolVersion.v1_12_2);
+        Mockito.when(viaManager.getConnectionManager()).thenReturn(connectionManager);
+        Mockito.when(connectionManager.getConnectedClient(PLAYER_ID)).thenReturn(connection);
+        Mockito.when(connection.getProtocolInfo()).thenReturn(protocolInfo);
+        Mockito.when(protocolInfo.protocolVersion()).thenReturn(ProtocolVersion.v1_12_2);
 
-        try (MockedStatic<Via> via = mockStatic(Via.class);
-             MockedStatic<PacketWrapper> wrapper = mockStatic(PacketWrapper.class)) {
+        try (MockedStatic<Via> via = Mockito.mockStatic(Via.class);
+             MockedStatic<PacketWrapper> wrapper = Mockito.mockStatic(PacketWrapper.class)) {
             via.when(Via::getManager).thenReturn(viaManager);
             wrapper.when(() -> PacketWrapper.create(ClientboundPackets1_15.RESPAWN, connection)).thenReturn(packet);
 
-            assertFalse(ViaWorkaround.sendCustomPacketVia(PACKET_DATA));
-            verify(packet).send(Protocol1_16To1_15_2.class);
+            Assertions.assertFalse(ViaWorkaround.sendCustomPacketVia(PACKET_DATA));
+            Mockito.verify(packet).send(Protocol1_16To1_15_2.class);
+        }
+    }
+
+    @Test
+    void throwsUnexpectedSendFailures() {
+        ViaManager viaManager = Mockito.mock(ViaManager.class);
+        ConnectionManager connectionManager = Mockito.mock(ConnectionManager.class);
+        UserConnection connection = Mockito.mock(UserConnection.class);
+        ProtocolInfo protocolInfo = Mockito.mock(ProtocolInfo.class);
+        PacketWrapper packet = Mockito.mock(PacketWrapper.class);
+
+        Mockito.when(viaManager.getConnectionManager()).thenReturn(connectionManager);
+        Mockito.when(connectionManager.getConnectedClient(PLAYER_ID)).thenReturn(connection);
+        Mockito.when(connection.getProtocolInfo()).thenReturn(protocolInfo);
+        Mockito.when(protocolInfo.protocolVersion()).thenReturn(ProtocolVersion.v1_12_2);
+        Mockito.doThrow(new InformativeException(new IllegalStateException("serialization failed")))
+                .when(packet).send(Protocol1_16To1_15_2.class);
+
+        try (MockedStatic<Via> via = Mockito.mockStatic(Via.class);
+             MockedStatic<PacketWrapper> wrapper = Mockito.mockStatic(PacketWrapper.class)) {
+            via.when(Via::getManager).thenReturn(viaManager);
+            wrapper.when(() -> PacketWrapper.create(ClientboundPackets1_15.RESPAWN, connection)).thenReturn(packet);
+
+            Assertions.assertThrows(RuntimeException.class,
+                    () -> ViaWorkaround.sendCustomPacketVia(PACKET_DATA),
+                    "an unexpected send failure must propagate to the caller");
         }
     }
 }
