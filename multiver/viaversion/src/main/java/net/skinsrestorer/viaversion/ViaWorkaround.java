@@ -53,7 +53,10 @@ public final class ViaWorkaround {
             packet.send(Protocol1_16To1_15_2.class);
             return false;
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            // The ViaBackwards protocol pipeline can be unavailable (for example on older servers
+            // without the 1.16->1.15 protocol registered). Fall back to the normal respawn packet
+            // instead of failing the skin refresh.
+            return true;
         }
     }
 }
