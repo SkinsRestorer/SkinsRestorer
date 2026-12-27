@@ -20,6 +20,8 @@ package net.skinsrestorer.shared.commands.library;
 import ch.jalu.configme.SettingsManager;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.skinsrestorer.api.property.SkinVariant;
 import net.skinsrestorer.shared.commands.library.annotations.*;
@@ -45,13 +47,16 @@ import org.incendo.cloud.annotations.AnnotationParser;
 import org.incendo.cloud.brigadier.BrigadierManagerHolder;
 import org.incendo.cloud.brigadier.BrigadierSetting;
 import org.incendo.cloud.brigadier.CloudBrigadierManager;
+import org.incendo.cloud.caption.StandardCaptionKeys;
 import org.incendo.cloud.component.CommandComponent;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.exception.InvalidCommandSenderException;
 import org.incendo.cloud.exception.NoPermissionException;
+import org.incendo.cloud.exception.NoSuchCommandException;
 import org.incendo.cloud.key.CloudKey;
 import org.incendo.cloud.minecraft.extras.MinecraftExceptionHandler;
 import org.incendo.cloud.minecraft.extras.caption.ComponentCaptionFormatter;
+import org.incendo.cloud.minecraft.extras.caption.RichVariable;
 import org.incendo.cloud.parser.ParserDescriptor;
 import org.incendo.cloud.parser.standard.EnumParser;
 import org.incendo.cloud.permission.PredicatePermission;
@@ -142,6 +147,17 @@ public class SRCommandManager {
         MinecraftExceptionHandler
                 .create(ComponentHelper::commandSenderToAudience)
                 .defaultHandlers()
+                // Cloud leaves these two to the platform, which sends the caption as plain text
+                .handler(NoSuchCommandException.class, (formatter, ctx) -> Component.text()
+                        .color(NamedTextColor.RED)
+                        .append(ctx.context().formatCaption(formatter, StandardCaptionKeys.EXCEPTION_NO_SUCH_COMMAND,
+                                RichVariable.of("command", Component.text(ctx.exception().suppliedCommand())))))
+                .handler(Throwable.class, (formatter, ctx) -> {
+                    logger.severe("An unhandled exception was thrown during command execution", ctx.exception());
+                    return Component.text()
+                            .color(NamedTextColor.RED)
+                            .append(ctx.context().formatCaption(formatter, StandardCaptionKeys.EXCEPTION_UNEXPECTED));
+                })
                 .handler(InvalidCommandSenderException.class, (formatter, ctx) ->
                         ComponentHelper.convertJsonToComponent(locale.getMessageRequired(ctx.context().sender(), Message.ONLY_ALLOWED_ON_PLAYER)))
                 .handler(SRMessageException.class, (formatter, ctx) ->
