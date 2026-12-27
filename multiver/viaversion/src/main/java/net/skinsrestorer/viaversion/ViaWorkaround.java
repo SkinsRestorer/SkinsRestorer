@@ -25,6 +25,8 @@ import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v1_14_4to1_15.packet.ClientboundPackets1_15;
 
+import java.util.NoSuchElementException;
+
 public final class ViaWorkaround {
     private ViaWorkaround() {
     }
@@ -53,7 +55,21 @@ public final class ViaWorkaround {
             packet.send(Protocol1_16To1_15_2.class);
             return false;
         } catch (Exception e) {
+            // Older servers can lack this ViaBackwards step. Only then should the caller send a normal respawn.
+            if (hasMissingProtocolCause(e)) {
+                return true;
+            }
             throw new RuntimeException(e);
         }
+    }
+
+    private static boolean hasMissingProtocolCause(Throwable thrown) {
+        String missingProtocol = Protocol1_16To1_15_2.class.getName();
+        for (Throwable cause = thrown; cause != null; cause = cause.getCause()) {
+            if (cause instanceof NoSuchElementException && missingProtocol.equals(cause.getMessage())) {
+                return true;
+            }
+        }
+        return false;
     }
 }
