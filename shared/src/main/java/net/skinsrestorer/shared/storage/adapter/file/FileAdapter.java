@@ -48,12 +48,20 @@ import net.skinsrestorer.shared.utils.UUIDUtils;
 import javax.inject.Inject;
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -68,6 +76,8 @@ public class FileAdapter implements StorageAdapter {
             .disableHtmlEscaping()
             .registerTypeAdapter(ComponentString.class, new ComponentStringSerializer())
             .create();
+    // A fixed set of locks keeps each read, edit and replacement together without retaining player IDs.
+    private final Lock[] playerFileLocks = Stream.generate(ReentrantLock::new).limit(64).toArray(Lock[]::new);
     private final SRLogger logger;
 
     @Inject
@@ -209,35 +219,23 @@ public class FileAdapter implements StorageAdapter {
 
     @Override
     public Optional<PlayerData> getPlayerData(UUID uuid) throws StorageException {
-        Path playerFile = resolvePlayerFile(uuid);
-
-        if (!Files.exists(playerFile)) {
-            return Optional.empty();
-        }
-
+        Lock lock = getPlayerFileLock(uuid);
+        lock.lock();
         try {
-            String json = Files.readString(playerFile);
-            PlayerFile file = gson.fromJson(json, PlayerFile.class);
-
-            return Optional.of(file.toPlayerData());
+            return readPlayerFile(uuid).map(PlayerFile::toPlayerData);
         } catch (Exception e) {
             throw new StorageException(e);
+        } finally {
+            lock.unlock();
         }
     }
 
     @Override
     public void setPlayerData(UUID uuid, PlayerData data) {
-        Path playerFilePath = resolvePlayerFile(uuid);
-
-        try {
-            PlayerFile file = loadPlayerFile(uuid).orElseGet(() -> PlayerFile.create(uuid));
+        updatePlayerFile(uuid, true, file -> {
             file.setSkinIdentifier(data.getSkinIdentifier());
             file.setOfflineModeWarningDismissed(data.isOfflineModeWarningDismissed());
-
-            SRHelpers.writeIfNeeded(playerFilePath, gson.toJson(file));
-        } catch (IOException e) {
-            logger.warning("Failed to save player data for " + uuid, e);
-        }
+        });
     }
 
     @Override
@@ -282,44 +280,25 @@ public class FileAdapter implements StorageAdapter {
 
     @Override
     public void addPlayerHistory(UUID uuid, HistoryData data) {
-        try {
-            PlayerFile file = loadPlayerFile(uuid).orElseGet(() -> PlayerFile.create(uuid));
+        updatePlayerFile(uuid, true, file -> {
             List<HistoryData> history = new ArrayList<>(file.getHistoryData());
             history.add(data);
             file.setHistoryData(history);
-            SRHelpers.writeIfNeeded(resolvePlayerFile(uuid), gson.toJson(file));
-        } catch (IOException e) {
-            logger.warning("Failed to add player history for " + uuid, e);
-        }
+        });
     }
 
     @Override
     public void removePlayerHistory(UUID uuid, long timestamp) {
-        try {
-            Optional<PlayerFile> optional = loadPlayerFile(uuid);
-            if (optional.isEmpty()) {
-                return;
-            }
-
-            PlayerFile file = optional.get();
+        updatePlayerFile(uuid, false, file -> {
             List<HistoryData> history = new ArrayList<>(file.getHistoryData());
             history.removeIf(h -> h.getTimestamp() == timestamp);
             file.setHistoryData(history);
-            SRHelpers.writeIfNeeded(resolvePlayerFile(uuid), gson.toJson(file));
-        } catch (IOException e) {
-            logger.warning("Failed to remove player history for " + uuid, e);
-        }
+        });
     }
 
     @Override
     public void trimPlayerHistory(UUID uuid, int keepCount) {
-        try {
-            Optional<PlayerFile> optional = loadPlayerFile(uuid);
-            if (optional.isEmpty()) {
-                return;
-            }
-
-            PlayerFile file = optional.get();
+        updatePlayerFile(uuid, false, file -> {
             List<HistoryData> history = file.getHistoryData();
             if (history.size() <= keepCount) {
                 return;
@@ -330,52 +309,30 @@ public class FileAdapter implements StorageAdapter {
                     .limit(keepCount)
                     .toList();
             file.setHistoryData(trimmed);
-            SRHelpers.writeIfNeeded(resolvePlayerFile(uuid), gson.toJson(file));
-        } catch (IOException e) {
-            logger.warning("Failed to trim player history for " + uuid, e);
-        }
+        });
     }
 
     @Override
     public void addPlayerFavourite(UUID uuid, FavouriteData data) {
-        try {
-            PlayerFile file = loadPlayerFile(uuid).orElseGet(() -> PlayerFile.create(uuid));
+        updatePlayerFile(uuid, true, file -> {
             List<FavouriteData> favourites = new ArrayList<>(file.getFavouritesData());
             favourites.add(data);
             file.setFavouritesData(favourites);
-            SRHelpers.writeIfNeeded(resolvePlayerFile(uuid), gson.toJson(file));
-        } catch (IOException e) {
-            logger.warning("Failed to add player favourite for " + uuid, e);
-        }
+        });
     }
 
     @Override
     public void removePlayerFavourite(UUID uuid, SkinIdentifier skinIdentifier) {
-        try {
-            Optional<PlayerFile> optional = loadPlayerFile(uuid);
-            if (optional.isEmpty()) {
-                return;
-            }
-
-            PlayerFile file = optional.get();
+        updatePlayerFile(uuid, false, file -> {
             List<FavouriteData> favourites = new ArrayList<>(file.getFavouritesData());
             favourites.removeIf(f -> f.getSkinIdentifier().equals(skinIdentifier));
             file.setFavouritesData(favourites);
-            SRHelpers.writeIfNeeded(resolvePlayerFile(uuid), gson.toJson(file));
-        } catch (IOException e) {
-            logger.warning("Failed to remove player favourite for " + uuid, e);
-        }
+        });
     }
 
     @Override
     public void trimPlayerFavourites(UUID uuid, int keepCount) {
-        try {
-            Optional<PlayerFile> optional = loadPlayerFile(uuid);
-            if (optional.isEmpty()) {
-                return;
-            }
-
-            PlayerFile file = optional.get();
+        updatePlayerFile(uuid, false, file -> {
             List<FavouriteData> favourites = file.getFavouritesData();
             if (favourites.size() <= keepCount) {
                 return;
@@ -386,10 +343,7 @@ public class FileAdapter implements StorageAdapter {
                     .limit(keepCount)
                     .toList();
             file.setFavouritesData(trimmed);
-            SRHelpers.writeIfNeeded(resolvePlayerFile(uuid), gson.toJson(file));
-        } catch (IOException e) {
-            logger.warning("Failed to trim player favourites for " + uuid, e);
-        }
+        });
     }
 
     @Override
@@ -951,22 +905,89 @@ public class FileAdapter implements StorageAdapter {
     }
 
     private Optional<PlayerFile> loadPlayerFile(UUID uuid) {
-        Path playerFilePath = resolvePlayerFile(uuid);
-        if (!Files.exists(playerFilePath)) {
-            return Optional.empty();
-        }
-
+        Lock lock = getPlayerFileLock(uuid);
+        lock.lock();
         try {
-            String json = Files.readString(playerFilePath);
-            return Optional.of(gson.fromJson(json, PlayerFile.class));
-        } catch (Exception e) {
+            return readPlayerFile(uuid);
+        } catch (IOException e) {
             logger.warning("Failed to load player file for " + uuid, e);
             return Optional.empty();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    // Only a missing file permits a new record. A read or parse error must abort an update.
+    private Optional<PlayerFile> readPlayerFile(UUID uuid) throws IOException {
+        try {
+            PlayerFile file = gson.fromJson(Files.readString(resolvePlayerFile(uuid)), PlayerFile.class);
+            if (file == null || !uuid.equals(file.getUniqueId())) {
+                throw new IOException("Missing or incorrect player ID in file for " + uuid);
+            }
+            return Optional.of(file);
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (JsonParseException e) {
+            throw new IOException("Invalid player file for " + uuid, e);
+        }
+    }
+
+    private void updatePlayerFile(UUID uuid, boolean createIfMissing, Consumer<PlayerFile> update) {
+        Lock lock = getPlayerFileLock(uuid);
+        lock.lock();
+        try {
+            Optional<PlayerFile> existing = readPlayerFile(uuid);
+            if (existing.isEmpty() && !createIfMissing) {
+                return;
+            }
+
+            PlayerFile file = existing.orElseGet(() -> PlayerFile.create(uuid));
+            update.accept(file);
+            savePlayerFile(resolvePlayerFile(uuid), gson.toJson(file));
+        } catch (IOException e) {
+            logger.warning("Failed to update player file for " + uuid, e);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private static void savePlayerFile(Path path, String content) throws IOException {
+        Path target = Files.isSymbolicLink(path) ? path.toRealPath() : path;
+        boolean exists = Files.exists(target);
+        if (exists && content.equals(Files.readString(target))) {
+            return;
+        }
+
+        if (exists && !Files.isWritable(target)) {
+            throw new AccessDeniedException(target.toString());
+        }
+
+        Path directory = Objects.requireNonNull(target.getParent());
+        if (!Files.isDirectory(directory)) {
+            Files.createDirectories(directory);
+        }
+        Path temporary = Files.createTempFile(directory, "player-", ".tmp");
+        try {
+            Files.writeString(temporary, content);
+            if (exists && Files.getFileAttributeView(target, PosixFileAttributeView.class) != null) {
+                Files.setPosixFilePermissions(temporary, Files.getPosixFilePermissions(target));
+            }
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 
     private Path resolvePlayerFile(UUID uuid) {
         return playersFolder.resolve(uuid + ".player");
+    }
+
+    private Lock getPlayerFileLock(UUID uuid) {
+        return playerFileLocks[Math.floorMod(uuid.hashCode(), playerFileLocks.length)];
     }
 
     private Path resolveLegacyPlayerFile(String name) {
