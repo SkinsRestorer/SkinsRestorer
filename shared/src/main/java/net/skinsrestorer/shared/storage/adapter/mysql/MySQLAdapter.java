@@ -39,6 +39,7 @@ import net.skinsrestorer.shared.storage.model.player.PlayerData;
 import net.skinsrestorer.shared.storage.model.skin.*;
 import net.skinsrestorer.shared.subjects.messages.ComponentHelper;
 import net.skinsrestorer.shared.subjects.messages.ComponentString;
+import org.jetbrains.annotations.Nullable;
 
 import javax.inject.Inject;
 import java.io.IOException;
@@ -307,26 +308,22 @@ public class MySQLAdapter implements StorageAdapter {
     }
 
     @Override
-    public void setPlayerData(UUID uuid, PlayerData data) {
-        boolean hasSkin = data.getSkinIdentifier() != null;
-        SkinIdentifier identifier = data.getSkinIdentifier();
-        String skinIdentifierString = hasSkin ? identifier.getIdentifier() : null;
-        String skinType = hasSkin ? identifier.getSkinType().name() : null;
+    public boolean setPlayerSkin(UUID uuid, @Nullable SkinIdentifier identifier) {
+        String skinIdentifier = identifier == null ? null : identifier.getIdentifier();
+        String skinType = identifier == null ? null : identifier.getSkinType().name();
+        String skinVariant = identifier == null || identifier.getSkinVariant() == null ? null : identifier.getSkinVariant().name();
+        return mysql.update("INSERT INTO " + resolvePlayerTable()
+                        + " (uuid, skin_identifier, skin_type, skin_variant) VALUES (?, ?, ?, ?)"
+                        + " ON DUPLICATE KEY UPDATE skin_identifier=?, skin_type=?, skin_variant=?",
+                uuid.toString(), skinIdentifier, skinType, skinVariant, skinIdentifier, skinType, skinVariant) >= 0;
+    }
 
-        // Variant is only present on url skins
-        String skinVariant = hasSkin && identifier.getSkinVariant() != null ? identifier.getSkinVariant().name() : null;
-        mysql.update("INSERT INTO " + resolvePlayerTable()
-                        + " (uuid, skin_identifier, skin_type, skin_variant, offline_mode_warning_dismissed) VALUES (?, ?, ?, ?, ?)"
-                        + " ON DUPLICATE KEY UPDATE skin_identifier=?, skin_type=?, skin_variant=?, offline_mode_warning_dismissed=?",
-                uuid.toString(),
-                skinIdentifierString,
-                skinType,
-                skinVariant,
-                data.isOfflineModeWarningDismissed(),
-                skinIdentifierString,
-                skinType,
-                skinVariant,
-                data.isOfflineModeWarningDismissed());
+    @Override
+    public boolean setOfflineModeWarningDismissed(UUID uuid, boolean dismissed) {
+        return mysql.update("INSERT INTO " + resolvePlayerTable()
+                        + " (uuid, offline_mode_warning_dismissed) VALUES (?, ?)"
+                        + " ON DUPLICATE KEY UPDATE offline_mode_warning_dismissed=?",
+                uuid.toString(), dismissed, dismissed) >= 0;
     }
 
     @Override

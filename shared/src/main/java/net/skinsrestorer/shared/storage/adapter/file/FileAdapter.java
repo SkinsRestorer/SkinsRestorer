@@ -44,6 +44,7 @@ import net.skinsrestorer.shared.subjects.messages.ComponentHelper;
 import net.skinsrestorer.shared.subjects.messages.ComponentString;
 import net.skinsrestorer.shared.utils.SRHelpers;
 import net.skinsrestorer.shared.utils.UUIDUtils;
+import org.jetbrains.annotations.Nullable;
 
 import javax.inject.Inject;
 import java.io.IOException;
@@ -231,11 +232,13 @@ public class FileAdapter implements StorageAdapter {
     }
 
     @Override
-    public void setPlayerData(UUID uuid, PlayerData data) {
-        updatePlayerFile(uuid, true, file -> {
-            file.setSkinIdentifier(data.getSkinIdentifier());
-            file.setOfflineModeWarningDismissed(data.isOfflineModeWarningDismissed());
-        });
+    public boolean setPlayerSkin(UUID uuid, @Nullable SkinIdentifier identifier) {
+        return updatePlayerFile(uuid, true, file -> file.setSkinIdentifier(identifier));
+    }
+
+    @Override
+    public boolean setOfflineModeWarningDismissed(UUID uuid, boolean dismissed) {
+        return updatePlayerFile(uuid, true, file -> file.setOfflineModeWarningDismissed(dismissed));
     }
 
     @Override
@@ -932,20 +935,22 @@ public class FileAdapter implements StorageAdapter {
         }
     }
 
-    private void updatePlayerFile(UUID uuid, boolean createIfMissing, Consumer<PlayerFile> update) {
+    private boolean updatePlayerFile(UUID uuid, boolean createIfMissing, Consumer<PlayerFile> update) {
         Lock lock = getPlayerFileLock(uuid);
         lock.lock();
         try {
             Optional<PlayerFile> existing = readPlayerFile(uuid);
             if (existing.isEmpty() && !createIfMissing) {
-                return;
+                return true;
             }
 
             PlayerFile file = existing.orElseGet(() -> PlayerFile.create(uuid));
             update.accept(file);
             savePlayerFile(resolvePlayerFile(uuid), gson.toJson(file));
+            return true;
         } catch (IOException e) {
             logger.warning("Failed to update player file for " + uuid, e);
+            return false;
         } finally {
             lock.unlock();
         }

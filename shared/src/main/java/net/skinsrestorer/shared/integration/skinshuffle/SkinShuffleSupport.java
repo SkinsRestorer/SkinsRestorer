@@ -22,7 +22,7 @@ import ch.jalu.injector.Injector;
 import lombok.RequiredArgsConstructor;
 import net.skinsrestorer.api.property.SkinIdentifier;
 import net.skinsrestorer.api.property.SkinProperty;
-import net.skinsrestorer.api.storage.PlayerStorage;
+import net.skinsrestorer.shared.storage.PlayerStorageImpl;
 import net.skinsrestorer.api.storage.SkinStorage;
 import net.skinsrestorer.shared.api.SharedSkinApplier;
 import net.skinsrestorer.shared.config.ServerConfig;
@@ -42,7 +42,7 @@ public class SkinShuffleSupport {
     private final SettingsManager settings;
     private final Injector injector;
     private final SkinStorage skinStorage;
-    private final PlayerStorage playerStorage;
+    private final PlayerStorageImpl playerStorage;
     private final SRPlatformAdapter adapter;
     private final SRLogger logger;
 
@@ -80,7 +80,10 @@ public class SkinShuffleSupport {
         adapter.runAsync(() -> {
             String skinId = getSkinIdentifier(playerUniqueId);
             skinStorage.setCustomSkinData(skinId, property);
-            playerStorage.setSkinIdOfPlayer(playerUniqueId, SkinIdentifier.ofCustom(skinId));
+            if (!playerStorage.saveSkinSelection(playerUniqueId, SkinIdentifier.ofCustom(skinId))) {
+                player.sendMessage(Message.ERROR_GENERIC);
+                return;
+            }
             getSkinApplier().applySkin(platformPlayer, property);
         });
     }

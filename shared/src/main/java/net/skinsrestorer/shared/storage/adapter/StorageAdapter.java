@@ -27,6 +27,7 @@ import net.skinsrestorer.shared.storage.model.player.HistoryData;
 import net.skinsrestorer.shared.storage.model.player.LegacyPlayerData;
 import net.skinsrestorer.shared.storage.model.player.PlayerData;
 import net.skinsrestorer.shared.storage.model.skin.*;
+import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -39,7 +40,10 @@ public interface StorageAdapter {
 
     Optional<PlayerData> getPlayerData(UUID uuid) throws StorageException;
 
-    void setPlayerData(UUID uuid, PlayerData data);
+    /** Change only the selected skin. A null identifier clears it. */
+    boolean setPlayerSkin(UUID uuid, @Nullable SkinIdentifier identifier);
+
+    boolean setOfflineModeWarningDismissed(UUID uuid, boolean dismissed);
 
     List<HistoryData> getPlayerHistory(UUID uuid, int offset, int limit) throws StorageException;
 
@@ -123,8 +127,11 @@ public interface StorageAdapter {
 
         // Handle migrated or new custom skins
         Optional<CustomSkinData> customSkinData = getCustomSkinData(legacyPlayerData.get().getSkinName());
-        setPlayerData(uuid, customSkinData.map(skinData -> PlayerData.of(uuid, SkinIdentifier.ofCustom(skinData.getSkinName())))
-                .orElseGet(() -> PlayerData.of(uuid, SkinIdentifier.of(legacyPlayerData.get().getSkinName(), null, SkinType.LEGACY))));
+        SkinIdentifier identifier = customSkinData.map(skinData -> SkinIdentifier.ofCustom(skinData.getSkinName()))
+                .orElseGet(() -> SkinIdentifier.of(legacyPlayerData.get().getSkinName(), null, SkinType.LEGACY));
+        if (!setPlayerSkin(uuid, identifier)) {
+            throw new StorageException("Failed to migrate the selected skin for " + uuid);
+        }
 
         removeLegacyPlayerData(playerName);
     }
@@ -138,6 +145,10 @@ public interface StorageAdapter {
     }
 
     class StorageException extends Exception {
+        public StorageException(String message) {
+            super(message);
+        }
+
         public StorageException(Throwable cause) {
             super(cause);
         }

@@ -21,7 +21,7 @@ import ch.jalu.configme.SettingsManager;
 import ch.jalu.injector.Injector;
 import net.skinsrestorer.api.property.SkinIdentifier;
 import net.skinsrestorer.api.property.SkinProperty;
-import net.skinsrestorer.api.storage.PlayerStorage;
+import net.skinsrestorer.shared.storage.PlayerStorageImpl;
 import net.skinsrestorer.api.storage.SkinStorage;
 import net.skinsrestorer.shared.api.SharedSkinApplier;
 import net.skinsrestorer.shared.config.ServerConfig;
@@ -50,7 +50,7 @@ class SkinShuffleSupportTest {
     @Mock
     private SkinStorage skinStorage;
     @Mock
-    private PlayerStorage playerStorage;
+    private PlayerStorageImpl playerStorage;
     @Mock
     private SRPlatformAdapter adapter;
     @Mock
@@ -72,6 +72,7 @@ class SkinShuffleSupportTest {
         when(player.hasPermission(PermissionRegistry.SKIN_SET)).thenReturn(true);
         when(player.getUniqueId()).thenReturn(uniqueId);
         when(player.getAs(Object.class)).thenReturn(platformPlayer);
+        when(playerStorage.saveSkinSelection(uniqueId, SkinIdentifier.ofCustom(expectedSkinId))).thenReturn(true);
         when(injector.getSingleton(SharedSkinApplier.class)).thenReturn(skinApplier);
 
         support.handleSkinRefresh(player, property);
@@ -83,7 +84,7 @@ class SkinShuffleSupportTest {
         taskCaptor.getValue().run();
 
         verify(skinStorage).setCustomSkinData(expectedSkinId, property);
-        verify(playerStorage).setSkinIdOfPlayer(uniqueId, SkinIdentifier.ofCustom(expectedSkinId));
+        verify(playerStorage).saveSkinSelection(uniqueId, SkinIdentifier.ofCustom(expectedSkinId));
         verify(skinApplier).applySkin(platformPlayer, property);
     }
 

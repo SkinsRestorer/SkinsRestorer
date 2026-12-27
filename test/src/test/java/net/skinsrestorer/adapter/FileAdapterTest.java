@@ -23,6 +23,7 @@ import net.skinsrestorer.SRExtension;
 import net.skinsrestorer.SettingsHelper;
 import net.skinsrestorer.api.property.SkinIdentifier;
 import net.skinsrestorer.shared.plugin.SRPlugin;
+import net.skinsrestorer.shared.storage.adapter.StorageAdapter;
 import net.skinsrestorer.shared.storage.adapter.file.FileAdapter;
 import net.skinsrestorer.shared.storage.model.player.FavouriteData;
 import net.skinsrestorer.shared.storage.model.player.HistoryData;
@@ -48,6 +49,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -118,7 +121,7 @@ class FileAdapterTest {
 
         adapter.addPlayerHistory(id, HistoryData.of(20, skin));
         adapter.addPlayerFavourite(id, FavouriteData.of(10, skin));
-        adapter.setPlayerData(id, PlayerData.of(id, skin, true));
+        assertTrue(adapter.setOfflineModeWarningDismissed(id, true));
         assertEquals(1, adapter.getPlayerHistoryCount(id));
         assertEquals(1, adapter.getPlayerFavouriteCount(id));
         assertEquals(PlayerData.of(id, skin, true), adapter.getPlayerData(id).orElseThrow());
@@ -135,9 +138,34 @@ class FileAdapterTest {
             Files.writeString(playerFile, invalid);
             adapter.addPlayerFavourite(id, FavouriteData.of(1, skin));
             adapter.addPlayerHistory(id, HistoryData.of(2, skin));
-            adapter.setPlayerData(id, PlayerData.of(id, skin));
+            assertFalse(adapter.setPlayerSkin(id, skin));
+            assertFalse(adapter.setOfflineModeWarningDismissed(id, true));
             assertEquals(invalid, Files.readString(playerFile));
         }
+    }
+
+    @Test
+    void migrationKeepsLegacySelectionUntilItCanSaveTheNewRecord(Injector injector) throws Exception {
+        FileAdapter adapter = createAdapter(injector);
+        UUID id = UUID.randomUUID();
+        Path oldFile = Files.createDirectories(tempDir.resolve("legacy/players")).resolve("player.legacyplayer");
+        String original = """
+                {"playerName":"player","skinName":"lobby","dataVersion":1}
+                """;
+        Files.writeString(oldFile, original);
+        Path current = Files.createDirectories(tempDir.resolve("players")).resolve(id + ".player");
+        Files.writeString(current, "{");
+
+        assertThrows(StorageAdapter.StorageException.class, () -> adapter.migrateLegacyPlayer("player", id));
+        assertEquals(original, Files.readString(oldFile));
+        assertEquals("{", Files.readString(current));
+
+        Files.writeString(current, "{\"uniqueId\":\"" + id + "\",\"offlineModeWarningDismissed\":true}");
+        adapter.migrateLegacyPlayer("player", id);
+        PlayerData migrated = adapter.getPlayerData(id).orElseThrow();
+        assertEquals("lobby", migrated.getSkinIdentifier().getIdentifier());
+        assertTrue(migrated.isOfflineModeWarningDismissed());
+        assertTrue(adapter.getLegacyPlayerData("player").isEmpty());
     }
 
     @Test
@@ -147,7 +175,8 @@ class FileAdapterTest {
         Path folder = tempDir.resolve("players");
         Path playerFile = folder.resolve(id + ".player");
         PlayerData original = PlayerData.of(id, SkinIdentifier.ofCustom("first"), true);
-        adapter.setPlayerData(id, original);
+        assertTrue(adapter.setPlayerSkin(id, original.getSkinIdentifier()));
+        assertTrue(adapter.setOfflineModeWarningDismissed(id, true));
         String saved = Files.readString(playerFile);
         AtomicBoolean interrupted = new AtomicBoolean();
         try (var ignored = mockStatic(Files.class, call -> {

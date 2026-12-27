@@ -29,7 +29,7 @@ import net.skinsrestorer.api.model.MojangProfileResponse;
 import net.skinsrestorer.api.model.MojangProfileTextureMeta;
 import net.skinsrestorer.api.property.*;
 import net.skinsrestorer.api.storage.CacheStorage;
-import net.skinsrestorer.api.storage.PlayerStorage;
+import net.skinsrestorer.shared.storage.PlayerStorageImpl;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.skinsrestorer.shared.commands.library.CommandHelpService;
@@ -52,6 +52,7 @@ import net.skinsrestorer.shared.storage.HardcodedSkins;
 import net.skinsrestorer.shared.storage.SkinStorageImpl;
 import net.skinsrestorer.shared.storage.adapter.AdapterReference;
 import net.skinsrestorer.shared.storage.adapter.StorageAdapter;
+import net.skinsrestorer.shared.storage.model.player.PlayerData;
 import net.skinsrestorer.shared.storage.model.skin.CustomSkinData;
 import net.skinsrestorer.shared.storage.model.skin.PlayerSkinData;
 import net.skinsrestorer.shared.storage.model.skin.URLIndexData;
@@ -93,7 +94,7 @@ public final class SRCommand {
     private final SRPlugin plugin;
     private final SRPlatformAdapter adapter;
     private final ServiceCheckerService serviceCheckerService;
-    private final PlayerStorage playerStorage;
+    private final PlayerStorageImpl playerStorage;
     private final CacheStorage cacheStorage;
     private final SkinStorageImpl skinStorage;
     private final AdapterReference adapterReference;
@@ -187,7 +188,10 @@ public final class SRCommand {
                 return;
             }
 
-            playerStorage.removeSkinIdOfPlayer(targetId.get());
+            if (!playerStorage.saveSkinSelection(targetId.get(), null)) {
+                sender.sendMessage(Message.ERROR_GENERIC);
+                return;
+            }
         } catch (DataRequestException e) {
             sender.sendMessage(Message.ADMINCOMMAND_DROP_UUID_ERROR);
             return;
@@ -220,7 +224,12 @@ public final class SRCommand {
     private void onInfoPlayer(SRCommandSender sender, String input) {
         sender.sendMessage(Message.ADMINCOMMAND_INFO_CHECKING);
         sender.sendMessage(Message.DIVIDER);
-        getPlayerInfoMessage(input).accept(sender);
+        try {
+            getPlayerInfoMessage(input).accept(sender);
+        } catch (StorageAdapter.StorageException e) {
+            logger.severe("Failed to get player data", e);
+            sender.sendMessage(Message.ERROR_GENERIC);
+        }
         sender.sendMessage(Message.DIVIDER);
     }
 
@@ -241,13 +250,13 @@ public final class SRCommand {
         }
     }
 
-    private Consumer<SRCommandSender> getPlayerInfoMessage(String input) {
+    private Consumer<SRCommandSender> getPlayerInfoMessage(String input) throws StorageAdapter.StorageException {
         Optional<UUID> parsedUniqueId = UUIDUtils.tryParseUniqueId(input);
         if (parsedUniqueId.isEmpty()) {
             return sender -> sender.sendMessage(Message.ADMINCOMMAND_INFO_INVALID_UUID);
         }
 
-        Optional<SkinIdentifier> playerSkinData = playerStorage.getSkinIdOfPlayer(parsedUniqueId.get());
+        Optional<SkinIdentifier> playerSkinData = adapterReference.get().getPlayerData(parsedUniqueId.get()).map(PlayerData::getSkinIdentifier);
 
         return playerSkinData.<Consumer<SRCommandSender>>map(skinData -> sender -> sender.sendMessage(Message.ADMINCOMMAND_INFO_PLAYER,
                 Placeholder.parsed("uuid", parsedUniqueId.get().toString()),

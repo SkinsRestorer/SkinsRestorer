@@ -52,7 +52,7 @@ public final class AdapterHelper {
         FavouriteData favouriteEntry = FavouriteData.of(0, SkinIdentifier.ofCustom("abc"));
 
         adapter.setCachedUUID("test", MojangCacheData.of(UUID.randomUUID(), -1));
-        adapter.setPlayerData(playerId, playerData);
+        assertTrue(adapter.setOfflineModeWarningDismissed(playerId, true));
         adapter.addPlayerHistory(playerId, historyEntry);
         adapter.addPlayerFavourite(playerId, favouriteEntry);
         adapter.setPlayerSkinData(DEFAULT_UUID, PlayerSkinData.of(DEFAULT_UUID, DEFAULT_NAME,
@@ -297,11 +297,15 @@ public final class AdapterHelper {
     private static void testOverwriteBehavior(StorageAdapter adapter) throws StorageAdapter.StorageException {
         // Player data overwrite
         UUID overwriteId = UUID.randomUUID();
-        adapter.setPlayerData(overwriteId, PlayerData.of(overwriteId, null));
+        assertTrue(adapter.setOfflineModeWarningDismissed(overwriteId, true));
         SkinIdentifier newSkin = SkinIdentifier.ofCustom("overwritten");
-        adapter.setPlayerData(overwriteId, PlayerData.of(overwriteId, newSkin));
-        PlayerData retrieved = adapter.getPlayerData(overwriteId).orElseThrow();
-        assertEquals(newSkin, retrieved.getSkinIdentifier());
+        assertTrue(adapter.setPlayerSkin(overwriteId, newSkin));
+        assertEquals(PlayerData.of(overwriteId, newSkin, true), adapter.getPlayerData(overwriteId).orElseThrow());
+        assertTrue(adapter.setOfflineModeWarningDismissed(overwriteId, false));
+        assertEquals(PlayerData.of(overwriteId, newSkin, false), adapter.getPlayerData(overwriteId).orElseThrow());
+        assertTrue(adapter.setPlayerSkin(overwriteId, null));
+        assertTrue(adapter.setPlayerSkin(overwriteId, null));
+        assertEquals(PlayerData.of(overwriteId, null, false), adapter.getPlayerData(overwriteId).orElseThrow());
 
         // Custom skin data overwrite
         adapter.setCustomSkinData("overwrite-skin", CustomSkinData.of("overwrite-skin",

@@ -37,6 +37,7 @@ import net.skinsrestorer.shared.storage.model.player.FavouriteData;
 import net.skinsrestorer.shared.storage.model.player.HistoryData;
 import net.skinsrestorer.shared.storage.model.player.PlayerData;
 import net.skinsrestorer.shared.utils.SRHelpers;
+import org.jetbrains.annotations.Nullable;
 
 import javax.inject.Inject;
 import java.util.List;
@@ -69,9 +70,12 @@ public class PlayerStorageImpl implements PlayerStorage {
 
     @Override
     public void setSkinIdOfPlayer(UUID uuid, SkinIdentifier identifier) {
-        PlayerData playerData = getPlayerDataOrDefault(uuid);
-        playerData.setSkinIdentifier(identifier);
-        adapterReference.get().setPlayerData(uuid, playerData);
+        saveSkinSelection(uuid, identifier);
+    }
+
+    /** Commands need to know whether the change will survive a reconnect. */
+    public boolean saveSkinSelection(UUID uuid, @Nullable SkinIdentifier identifier) {
+        return adapterReference.get().setPlayerSkin(uuid, identifier);
     }
 
     public Optional<HistoryData> getTopOfHistory(UUID uuid, int skip) {
@@ -199,19 +203,20 @@ public class PlayerStorageImpl implements PlayerStorage {
 
     @Override
     public void removeSkinIdOfPlayer(UUID uuid) {
-        PlayerData playerData = getPlayerDataOrDefault(uuid);
-        playerData.setSkinIdentifier(null);
-        adapterReference.get().setPlayerData(uuid, playerData);
+        saveSkinSelection(uuid, null);
     }
 
     public boolean isOfflineModeWarningDismissed(UUID uuid) {
-        return getPlayerDataOrDefault(uuid).isOfflineModeWarningDismissed();
+        try {
+            return adapterReference.get().getPlayerData(uuid).map(PlayerData::isOfflineModeWarningDismissed).orElse(false);
+        } catch (StorageAdapter.StorageException e) {
+            logger.severe("Failed to get player data of player %s".formatted(uuid), e);
+            return false;
+        }
     }
 
-    public void setOfflineModeWarningDismissed(UUID uuid, boolean dismissed) {
-        PlayerData playerData = getPlayerDataOrDefault(uuid);
-        playerData.setOfflineModeWarningDismissed(dismissed);
-        adapterReference.get().setPlayerData(uuid, playerData);
+    public boolean setOfflineModeWarningDismissed(UUID uuid, boolean dismissed) {
+        return adapterReference.get().setOfflineModeWarningDismissed(uuid, dismissed);
     }
 
     @Override
@@ -294,15 +299,6 @@ public class PlayerStorageImpl implements PlayerStorage {
         } catch (DataRequestException | MineSkinException e) {
             logger.warning("Failed to get default skin data for %s".formatted(selectedSkin), e);
             return Optional.empty();
-        }
-    }
-
-    private PlayerData getPlayerDataOrDefault(UUID uuid) {
-        try {
-            return adapterReference.get().getPlayerData(uuid).orElseGet(() -> PlayerData.of(uuid, null));
-        } catch (StorageAdapter.StorageException e) {
-            logger.severe("Failed to get player data of player %s".formatted(uuid), e);
-            return PlayerData.of(uuid, null);
         }
     }
 

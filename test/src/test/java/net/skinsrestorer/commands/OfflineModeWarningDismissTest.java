@@ -82,8 +82,18 @@ class OfflineModeWarningDismissTest {
     }
 
     @Test
+    void failedSaveDoesNotClaimTheWarningWasDismissed() {
+        SRPlayer player = playerWithoutPermissions();
+        cloudManager.commandExecutor().executeCommand(player, IGNORE_COMMAND).join();
+
+        verify(player).sendMessage(Message.ERROR_GENERIC);
+        verify(player, never()).sendMessage(Message.SUCCESS_OFFLINE_MODE_SKIN_WARNING_IGNORED);
+    }
+
+    @Test
     void playerWithoutPermissionsCanDismissWarning() {
         SRPlayer player = playerWithoutPermissions();
+        when(playerStorage.setOfflineModeWarningDismissed(player.getUniqueId(), true)).thenReturn(true);
 
         cloudManager.commandExecutor().executeCommand(player, IGNORE_COMMAND).join();
 

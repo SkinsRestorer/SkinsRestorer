@@ -167,8 +167,11 @@ public final class SkinCommand {
             Optional<SRPlayer> targetPlayer = adapter.getPlayer(sender, target);
             String targetName = targetPlayer.map(SRPlayer::getName).orElseGet(target::toString);
 
-            // Remove the targets defined skin from database
-            playerStorage.removeSkinIdOfPlayer(target);
+            if (!playerStorage.saveSkinSelection(target, null)) {
+                sender.sendMessage(Message.ERROR_GENERIC);
+                setCoolDown(sender, CommandConfig.SKIN_ERROR_COOLDOWN);
+                continue;
+            }
 
             try {
                 SkinProperty newSkin;
@@ -385,30 +388,26 @@ public final class SkinCommand {
             Optional<SRPlayer> targetPlayer = adapter.getPlayer(sender, target);
             String targetName = targetPlayer.map(SRPlayer::getName).orElseGet(target::toString);
 
-            Optional<HistoryData> historyData = playerStorage.getTopOfHistory(target, 0);
+            Optional<HistoryData> latest = playerStorage.getTopOfHistory(target, 0);
+            if (latest.isEmpty()) {
+                sender.sendMessage(Message.ERROR_NO_UNDO);
+                return;
+            }
+
+            boolean undoCurrent = playerStorage.getSkinIdOfPlayer(target)
+                    .filter(latest.get().getSkinIdentifier()::equals).isPresent();
+            Optional<HistoryData> historyData = undoCurrent ? playerStorage.getTopOfHistory(target, 1) : latest;
             if (historyData.isEmpty()) {
                 sender.sendMessage(Message.ERROR_NO_UNDO);
                 return;
             }
 
-            Optional<SkinIdentifier> currentSkin = playerStorage.getSkinIdOfPlayer(target);
-            if (currentSkin.isPresent() && currentSkin.get().equals(historyData.get().getSkinIdentifier())) {
-                // We need a different history entry to undo
-                Optional<HistoryData> historyData2 = playerStorage.getTopOfHistory(target, 1);
-                if (historyData2.isEmpty()) {
-                    sender.sendMessage(Message.ERROR_NO_UNDO);
-                    return;
-                }
-
-                // Remove the current skin from history
-                playerStorage.removeFromHistory(target, historyData.get());
-
-                historyData = historyData2;
-            }
-
             var appliedSkin = setSkin(sender, target, historyData.get().getSkinIdentifier().getIdentifier(), historyData.get().getSkinIdentifier().getSkinVariant(), false);
             if (appliedSkin.isEmpty()) {
                 return;
+            }
+            if (undoCurrent) {
+                playerStorage.removeFromHistory(target, latest.get());
             }
 
             sender.sendMessage(senderEqual(sender, target) ? Message.SUCCESS_SKIN_UNDO : Message.SUCCESS_SKIN_UNDO_OTHER,
@@ -567,8 +566,8 @@ public final class SkinCommand {
     @Command("notification ignore-cracked-client")
     @UndismissedOfflineModeWarning
     private void onIgnoreCrackedClient(SRPlayer player) {
-        playerStorage.setOfflineModeWarningDismissed(player.getUniqueId(), true);
-        player.sendMessage(Message.SUCCESS_OFFLINE_MODE_SKIN_WARNING_IGNORED);
+        player.sendMessage(playerStorage.setOfflineModeWarningDismissed(player.getUniqueId(), true)
+                ? Message.SUCCESS_OFFLINE_MODE_SKIN_WARNING_IGNORED : Message.ERROR_GENERIC);
     }
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
@@ -593,7 +592,11 @@ public final class SkinCommand {
             }
 
             Optional<SRPlayer> targetPlayer = adapter.getPlayer(sender, target);
-            playerStorage.setSkinIdOfPlayer(target, optional.get().getIdentifier());
+            if (!playerStorage.saveSkinSelection(target, optional.get().getIdentifier())) {
+                sender.sendMessage(Message.ERROR_GENERIC);
+                setCoolDown(sender, CommandConfig.SKIN_ERROR_COOLDOWN);
+                return Optional.empty();
+            }
             targetPlayer.ifPresent(player -> skinApplier.applySkin(player.getAs(Object.class), optional.get().getProperty()));
 
             setCoolDown(sender, CommandConfig.SKIN_CHANGE_COOLDOWN);
