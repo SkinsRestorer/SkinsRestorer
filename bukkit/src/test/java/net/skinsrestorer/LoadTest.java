@@ -40,6 +40,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Queue;
@@ -55,10 +56,11 @@ class LoadTest {
     private Path tempDir;
 
     @Test
-    void load() {
+    void loadWithoutNetworkAccess() {
         assertDoesNotThrow(() -> {
             Path pluginFile = tempDir.resolve("SkinsRestorer.jar");
-            Path configDir = tempDir.resolve("config");
+            Path configDir = Files.createDirectory(tempDir.resolve("config"));
+            Files.writeString(configDir.resolve("config.yml"), "advanced:\n  noConnections: true\n");
 
             Queue<Runnable> runQueue = new ConcurrentLinkedQueue<>();
             ServerMock server = mock(ServerMock.class);
@@ -94,7 +96,6 @@ class LoadTest {
             when(pluginManager.getPlugins()).thenReturn(new JavaPlugin[0]);
             when(server.getPluginManager()).thenReturn(pluginManager);
             when(server.getMessenger()).thenReturn(mock(Messenger.class));
-            when(server.getUpdateFolderFile()).thenReturn(tempDir.toFile());
 
             Bukkit.setServer(server);
 
@@ -131,6 +132,7 @@ class LoadTest {
                     throw new RuntimeException(e);
                 }
             }
+            verify(server, never()).getUpdateFolderFile();
         });
     }
 

@@ -381,7 +381,8 @@ public class SRPlugin {
 
         initUpdateCheck(UpdateCheckInit.InitCause.STARTUP);
 
-        if (serverPlugin == null || !serverPlugin.isProxyMode()) {
+        if ((serverPlugin == null || !serverPlugin.isProxyMode())
+                && !injector.getSingleton(SettingsManager.class).getProperty(AdvancedConfig.NO_CONNECTIONS)) {
             adapter.runAsync(this::runServiceCheck);
         }
     }
