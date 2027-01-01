@@ -32,6 +32,7 @@ import net.skinsrestorer.shared.subjects.permissions.SkinPermissionManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +57,7 @@ class GUIUtilsTest {
             List<String> pageSkins = skinNames(page);
             assertEquals(Math.min(SharedGUI.HEAD_COUNT_PER_PAGE, expected.size() - shown.size()), pageSkins.size());
             shown.addAll(pageSkins);
+            assertEquals(shown.size() < expected.size(), page.hasNext());
         } while (page.hasNext());
 
         assertEquals(expected, shown);
@@ -71,6 +73,15 @@ class GUIUtilsTest {
         });
 
         assertEquals(4, page.skinList().size());
+        assertFalse(page.hasNext());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 59_652_323, Integer.MAX_VALUE})
+    void pageAfterTheLastSkinIsEmpty(int pageNumber) {
+        PageInfo page = getPage(pageNumber, new TestSource("first", 0, 1));
+
+        assertEquals(List.of(), page.skinList());
         assertFalse(page.hasNext());
     }
 

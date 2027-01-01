@@ -48,23 +48,23 @@ public final class GUIUtils {
                 .filter(source -> source.getPageType() == pageType)
                 .sorted(Comparator.comparingInt(GUIDataSource::getIndex))
                 .toList();
-        int offset = page * SharedGUI.HEAD_COUNT_PER_PAGE;
-        int pageEnd = offset + SharedGUI.HEAD_COUNT_PER_PAGE;
+        long offset = (long) page * SharedGUI.HEAD_COUNT_PER_PAGE;
+        long pageEnd = offset + SharedGUI.HEAD_COUNT_PER_PAGE;
         List<GUISkinEntry> skinPage = new ArrayList<>(SharedGUI.HEAD_COUNT_PER_PAGE);
 
         boolean hasNextPage = false;
         int currentIndex = 0;
         for (GUIDataSource source : enabledSources) {
             int sourceTotal = source.getTotalSkins();
-            int sourceOffset = Math.max(0, offset - currentIndex);
-            int sourceLimit = Math.min(sourceTotal, pageEnd - currentIndex) - sourceOffset;
+            long sourceOffset = Math.max(0, offset - currentIndex);
+            long sourceLimit = Math.min(sourceTotal, pageEnd - currentIndex) - sourceOffset;
             currentIndex += sourceTotal;
             hasNextPage = currentIndex > pageEnd;
             if (sourceLimit <= 0) {
                 continue;
             }
 
-            source.getGUISkins(sourceOffset, sourceLimit).stream()
+            source.getGUISkins((int) sourceOffset, (int) sourceLimit).stream()
                     .map(base -> {
                         List<ComponentString> lore = new ArrayList<>();
                         String textureHash;
