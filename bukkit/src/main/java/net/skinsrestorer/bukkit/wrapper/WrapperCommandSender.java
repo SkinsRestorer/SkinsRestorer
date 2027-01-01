@@ -20,7 +20,9 @@ package net.skinsrestorer.bukkit.wrapper;
 import lombok.NonNull;
 import lombok.experimental.SuperBuilder;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.skinsrestorer.api.semver.SemanticVersion;
 import net.skinsrestorer.bukkit.SRBukkitAdapter;
+import net.skinsrestorer.bukkit.utils.BukkitReflection;
 import net.skinsrestorer.shared.subjects.AbstractSRCommandSender;
 import net.skinsrestorer.shared.subjects.messages.ComponentString;
 import net.skinsrestorer.shared.subjects.permissions.Permission;
@@ -30,6 +32,8 @@ import org.bukkit.command.CommandSender;
 
 @SuperBuilder
 public class WrapperCommandSender extends AbstractSRCommandSender {
+    private static final SemanticVersion SPIGOT_CHAT_VERSION = new SemanticVersion(1, 12, 0);
+
     protected final @NonNull SRBukkitAdapter adapter;
     private final @NonNull CommandSender sender;
 
@@ -40,15 +44,26 @@ public class WrapperCommandSender extends AbstractSRCommandSender {
 
     @Override
     public void sendMessage(ComponentString messageJson) {
-        BaseComponent[] message = BukkitComponentHelper.deserialize(messageJson);
+        Runnable runnable;
+        if (supportsSpigotChat(BukkitReflection.SERVER_VERSION)) {
+            BaseComponent[] message = BukkitComponentHelper.deserialize(messageJson);
+            runnable = () -> sender.spigot().sendMessage(message);
+        } else {
+            // CommandSender#spigot() was added in 1.12, older servers only support legacy messages
+            String legacyMessage = BukkitComponentHelper.toLegacy(messageJson);
+            runnable = () -> sender.sendMessage(legacyMessage);
+        }
 
-        Runnable runnable = () -> sender.spigot().sendMessage(message);
         if (sender instanceof BlockCommandSender) {
             // Command blocks require messages to be sent synchronously in Bukkit
             adapter.runSync(this, runnable);
         } else {
             runnable.run();
         }
+    }
+
+    static boolean supportsSpigotChat(SemanticVersion serverVersion) {
+        return !serverVersion.isOlderThan(SPIGOT_CHAT_VERSION);
     }
 
     @Override
