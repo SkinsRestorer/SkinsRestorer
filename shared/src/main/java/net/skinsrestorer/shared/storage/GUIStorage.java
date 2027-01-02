@@ -158,11 +158,11 @@ public class GUIStorage {
             @Override
             public List<GUIUtils.GUIRawSkinEntry> getGUISkins(int offset, int limit) {
                 return playerStorage.getHistoryEntries(player.getUniqueId(), offset, limit).stream()
-                        .flatMap(h -> skinStorage.getSkinDataByIdentifier(h.getSkinIdentifier())
+                        .flatMap(h -> skinStorage.getSkinDataByIdentifier(h.getIdentifier())
                                 .stream()
                                 .map(property -> new GUIUtils.GUIRawSkinEntry(
-                                        h.getSkinIdentifier(),
-                                        skinStorage.resolveSkinName(h.getSkinIdentifier()),
+                                        h.getIdentifier(),
+                                        skinStorage.resolveSkinName(h.getIdentifier()),
                                         PropertyUtils.getSkinTextureHash(property),
                                         List.of(locale.getMessageRequired(player, Message.SKINSMENU_HISTORY_LORE,
                                                 Placeholder.parsed("time", SRHelpers.formatEpochSeconds(settings, h.getTimestamp(), player.getLocale()))))
@@ -193,11 +193,11 @@ public class GUIStorage {
             @Override
             public List<GUIUtils.GUIRawSkinEntry> getGUISkins(int offset, int limit) {
                 return playerStorage.getFavouriteEntries(player.getUniqueId(), offset, limit).stream()
-                        .flatMap(h -> skinStorage.getSkinDataByIdentifier(h.getSkinIdentifier())
+                        .flatMap(h -> skinStorage.getSkinDataByIdentifier(h.getIdentifier())
                                 .stream()
                                 .map(property -> new GUIUtils.GUIRawSkinEntry(
-                                        h.getSkinIdentifier(),
-                                        skinStorage.resolveSkinName(h.getSkinIdentifier()),
+                                        h.getIdentifier(),
+                                        skinStorage.resolveSkinName(h.getIdentifier()),
                                         PropertyUtils.getSkinTextureHash(property),
                                         List.of()
                                 )))

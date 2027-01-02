@@ -25,7 +25,6 @@ import net.skinsrestorer.shared.log.SRLogger;
 import net.skinsrestorer.shared.plugin.SRPlatformAdapter;
 import net.skinsrestorer.shared.storage.GUIStorage;
 import net.skinsrestorer.shared.storage.PlayerStorageImpl;
-import net.skinsrestorer.shared.storage.model.player.FavouriteData;
 import net.skinsrestorer.shared.subjects.SRPlayer;
 import net.skinsrestorer.shared.utils.SRHelpers;
 
@@ -52,7 +51,7 @@ public class GUIActionListener {
                 case SRProxyPluginMessage.GUIActionChannelPayload.SetSkinPayload(var skinIdentifier) ->
                         () -> commandManager.execute(player, "skin set \"%s\"".formatted(skinIdentifier.getIdentifier()));
                 case SRProxyPluginMessage.GUIActionChannelPayload.AddFavouritePayload(var skinIdentifier) ->
-                        () -> playerStorage.addFavourite(player.getUniqueId(), FavouriteData.of(SRHelpers.getEpochSecond(), skinIdentifier));
+                        () -> playerStorage.addFavourite(player.getUniqueId(), skinIdentifier);
                 case SRProxyPluginMessage.GUIActionChannelPayload.RemoveFavouritePayload(var skinIdentifier) ->
                         () -> playerStorage.removeFavourite(player.getUniqueId(), skinIdentifier);
                 case SRProxyPluginMessage.GUIActionChannelPayload.UnknownActionPayload ignored ->

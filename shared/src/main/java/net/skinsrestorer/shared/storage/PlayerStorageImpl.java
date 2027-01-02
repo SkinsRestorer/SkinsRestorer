@@ -24,6 +24,8 @@ import net.skinsrestorer.api.exception.MineSkinException;
 import net.skinsrestorer.api.property.MojangSkinDataResult;
 import net.skinsrestorer.api.property.SkinIdentifier;
 import net.skinsrestorer.api.property.SkinProperty;
+import net.skinsrestorer.api.storage.FavouriteEntry;
+import net.skinsrestorer.api.storage.HistoryEntry;
 import net.skinsrestorer.api.storage.PlayerStorage;
 import net.skinsrestorer.shared.config.CommandConfig;
 import net.skinsrestorer.shared.config.LoginConfig;
@@ -78,7 +80,7 @@ public class PlayerStorageImpl implements PlayerStorage {
         return adapterReference.get().setPlayerSkin(uuid, identifier);
     }
 
-    public Optional<HistoryData> getTopOfHistory(UUID uuid, int skip) {
+    public Optional<HistoryEntry> getTopOfHistory(UUID uuid, int skip) {
         int maxHistoryLength = settings.getProperty(CommandConfig.MAX_HISTORY_LENGTH);
         if (skip >= maxHistoryLength) {
             return Optional.empty();
@@ -86,7 +88,7 @@ public class PlayerStorageImpl implements PlayerStorage {
 
         try {
             List<HistoryData> result = adapterReference.get().getPlayerHistory(uuid, skip, 1);
-            return result.isEmpty() ? Optional.empty() : Optional.of(result.getFirst());
+            return result.isEmpty() ? Optional.empty() : Optional.of(toHistoryEntry(result.getFirst()));
         } catch (StorageAdapter.StorageException e) {
             logger.severe("Failed to get skin data of player %s".formatted(uuid), e);
         }
@@ -94,6 +96,7 @@ public class PlayerStorageImpl implements PlayerStorage {
         return Optional.empty();
     }
 
+    @Override
     public int getHistoryCount(UUID uuid) {
         int maxHistoryLength = settings.getProperty(CommandConfig.MAX_HISTORY_LENGTH);
         try {
@@ -105,15 +108,26 @@ public class PlayerStorageImpl implements PlayerStorage {
         return 0;
     }
 
-    public List<HistoryData> getHistoryEntries(UUID uuid, int skip, int limit) {
+    @Override
+    public List<HistoryEntry> getHistoryEntries(UUID uuid, int skip, int limit) {
+        if (skip < 0 || limit < 0) {
+            throw new IllegalArgumentException("skip and limit must not be negative");
+        }
+
         int maxHistoryLength = settings.getProperty(CommandConfig.MAX_HISTORY_LENGTH);
         if (skip >= maxHistoryLength) {
             return List.of();
         }
 
         int effectiveLimit = Math.min(limit, maxHistoryLength - skip);
+        if (effectiveLimit == 0) {
+            return List.of();
+        }
+
         try {
-            return adapterReference.get().getPlayerHistory(uuid, skip, effectiveLimit);
+            return adapterReference.get().getPlayerHistory(uuid, skip, effectiveLimit).stream()
+                    .map(PlayerStorageImpl::toHistoryEntry)
+                    .toList();
         } catch (StorageAdapter.StorageException e) {
             logger.severe("Failed to get skin data of player %s".formatted(uuid), e);
         }
@@ -121,32 +135,43 @@ public class PlayerStorageImpl implements PlayerStorage {
         return List.of();
     }
 
-    public void pushToHistory(UUID uuid, HistoryData historyData) {
+    @Override
+    public void addHistoryEntry(UUID uuid, SkinIdentifier identifier) {
         int maxHistoryLength = settings.getProperty(CommandConfig.MAX_HISTORY_LENGTH);
         if (maxHistoryLength <= 0) {
             return;
         }
 
-        boolean topIsSame = getTopOfHistory(uuid, 0).map(data -> data.getSkinIdentifier().equals(historyData.getSkinIdentifier())).orElse(false);
-        if (topIsSame) {
-            // don't push the same skin to the top of the history
+        Optional<HistoryEntry> top = getTopOfHistory(uuid, 0);
+        if (top.isPresent() && top.get().getIdentifier().equals(identifier)) {
+            // Don't push the same skin to the top of the history
             return;
         }
 
-        adapterReference.get().addPlayerHistory(uuid, historyData);
+        // Rows are keyed by (uuid, timestamp), keep timestamps strictly rising for calls within the same second
+        long now = SRHelpers.getEpochSecond();
+        long timestamp = top.map(entry -> Math.max(now, entry.getTimestamp() + 1)).orElse(now);
+        adapterReference.get().addPlayerHistory(uuid, HistoryData.of(timestamp, identifier));
         adapterReference.get().trimPlayerHistory(uuid, maxHistoryLength);
     }
 
-    public void removeFromHistory(UUID uuid, HistoryData historyData) {
-        adapterReference.get().removePlayerHistory(uuid, historyData.getTimestamp());
+    @Override
+    public void removeHistoryEntry(UUID uuid, HistoryEntry entry) {
+        adapterReference.get().removePlayerHistory(uuid, entry.getTimestamp());
     }
 
-    public Optional<FavouriteData> getFavouriteData(UUID uuid, SkinIdentifier skinIdentifier) {
+    @Override
+    public Optional<FavouriteEntry> getFavourite(UUID uuid, SkinIdentifier skinIdentifier) {
         int maxFavourites = settings.getProperty(CommandConfig.MAX_FAVOURITE_LENGTH);
+        if (maxFavourites <= 0) {
+            return Optional.empty();
+        }
+
         try {
             return adapterReference.get().getPlayerFavourites(uuid, 0, maxFavourites).stream()
                     .filter(data -> data.getSkinIdentifier().equals(skinIdentifier))
-                    .findFirst();
+                    .findFirst()
+                    .map(PlayerStorageImpl::toFavouriteEntry);
         } catch (StorageAdapter.StorageException e) {
             logger.severe("Failed to get favourite data of player %s".formatted(uuid), e);
         }
@@ -154,6 +179,7 @@ public class PlayerStorageImpl implements PlayerStorage {
         return Optional.empty();
     }
 
+    @Override
     public int getFavouriteCount(UUID uuid) {
         int maxFavourites = settings.getProperty(CommandConfig.MAX_FAVOURITE_LENGTH);
         try {
@@ -165,15 +191,26 @@ public class PlayerStorageImpl implements PlayerStorage {
         return 0;
     }
 
-    public List<FavouriteData> getFavouriteEntries(UUID uuid, int skip, int limit) {
+    @Override
+    public List<FavouriteEntry> getFavouriteEntries(UUID uuid, int skip, int limit) {
+        if (skip < 0 || limit < 0) {
+            throw new IllegalArgumentException("skip and limit must not be negative");
+        }
+
         int maxFavourites = settings.getProperty(CommandConfig.MAX_FAVOURITE_LENGTH);
         if (skip >= maxFavourites) {
             return List.of();
         }
 
         int effectiveLimit = Math.min(limit, maxFavourites - skip);
+        if (effectiveLimit == 0) {
+            return List.of();
+        }
+
         try {
-            return adapterReference.get().getPlayerFavourites(uuid, skip, effectiveLimit);
+            return adapterReference.get().getPlayerFavourites(uuid, skip, effectiveLimit).stream()
+                    .map(PlayerStorageImpl::toFavouriteEntry)
+                    .toList();
         } catch (StorageAdapter.StorageException e) {
             logger.severe("Failed to get skin data of player %s".formatted(uuid), e);
         }
@@ -181,22 +218,29 @@ public class PlayerStorageImpl implements PlayerStorage {
         return List.of();
     }
 
-    public void addFavourite(UUID uuid, FavouriteData favouriteData) {
+    @Override
+    public void addFavourite(UUID uuid, SkinIdentifier skinIdentifier) {
         int maxFavourites = settings.getProperty(CommandConfig.MAX_FAVOURITE_LENGTH);
         if (maxFavourites <= 0) {
             return;
         }
 
-        boolean alreadyIsFavourite = getFavouriteData(uuid, favouriteData.getSkinIdentifier()).isPresent();
-        if (alreadyIsFavourite) {
-            // don't add the same skin to the favourites
+        if (getFavourite(uuid, skinIdentifier).isPresent()) {
+            // Don't add the same skin to the favourites again
             return;
         }
 
-        adapterReference.get().addPlayerFavourite(uuid, favouriteData);
+        // Rows are keyed by (uuid, timestamp), keep timestamps strictly rising for calls within the same second
+        long now = SRHelpers.getEpochSecond();
+        long timestamp = getFavouriteEntries(uuid, 0, 1).stream()
+                .findFirst()
+                .map(entry -> Math.max(now, entry.getTimestamp() + 1))
+                .orElse(now);
+        adapterReference.get().addPlayerFavourite(uuid, FavouriteData.of(timestamp, skinIdentifier));
         adapterReference.get().trimPlayerFavourites(uuid, maxFavourites);
     }
 
+    @Override
     public void removeFavourite(UUID uuid, SkinIdentifier skinIdentifier) {
         adapterReference.get().removePlayerFavourite(uuid, skinIdentifier);
     }
@@ -300,6 +344,14 @@ public class PlayerStorageImpl implements PlayerStorage {
             logger.warning("Failed to get default skin data for %s".formatted(selectedSkin), e);
             return Optional.empty();
         }
+    }
+
+    private static HistoryEntry toHistoryEntry(HistoryData data) {
+        return HistoryEntry.of(data.getSkinIdentifier(), data.getTimestamp());
+    }
+
+    private static FavouriteEntry toFavouriteEntry(FavouriteData data) {
+        return FavouriteEntry.of(data.getSkinIdentifier(), data.getTimestamp());
     }
 
     private record SkinForResult(SkinIdentifier identifier, SkinProperty property) {

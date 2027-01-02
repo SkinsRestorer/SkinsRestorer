@@ -21,6 +21,7 @@ import net.skinsrestorer.api.exception.DataRequestException;
 import net.skinsrestorer.api.property.SkinIdentifier;
 import net.skinsrestorer.api.property.SkinProperty;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +29,8 @@ import java.util.UUID;
  * This interface is used to store and retrieve skin data for players.
  * <br/>
  * Internally a player is stored by their UUID and is linked to a skin identifier.
+ * <br/>
+ * Storage operations can perform blocking database I/O, call them outside the main server thread.
  */
 public interface PlayerStorage {
     /**
@@ -96,4 +99,95 @@ public interface PlayerStorage {
     default Optional<SkinProperty> getSkinForPlayer(UUID uuid, String playerName) throws DataRequestException {
         return getSkinForPlayer(uuid, playerName, false);
     }
+
+    /**
+     * Returns the amount of skins stored in the history of a player.
+     * The result is capped at the configured history length.
+     *
+     * @param uuid Players UUID
+     * @return Amount of history entries, or 0 if the history is disabled or storage lookup fails
+     */
+    int getHistoryCount(UUID uuid);
+
+    /**
+     * Fetches a page of the skin history of a player. The newest entry comes first.
+     * The result is capped at the configured history length of the player.
+     *
+     * @param uuid  Players UUID
+     * @param skip  Amount of newest entries to skip, must not be negative
+     * @param limit Maximum amount of entries to return, must not be negative
+     * @return History entries ordered from newest to oldest, empty if the history is disabled or storage lookup fails
+     * @throws IllegalArgumentException If skip or limit is negative
+     */
+    List<HistoryEntry> getHistoryEntries(UUID uuid, int skip, int limit);
+
+    /**
+     * Adds a skin to the top of the history of a player.
+     * The timestamp is assigned automatically.
+     * <br/>
+     * The entry is not added if the history is disabled, or if the newest entry already points to the same skin.
+     * Entries beyond the configured history length are removed.
+     *
+     * @param uuid       Players UUID
+     * @param identifier Skin identifier to add to the history
+     */
+    void addHistoryEntry(UUID uuid, SkinIdentifier identifier);
+
+    /**
+     * Removes a history entry of a player.
+     *
+     * @param uuid  Players UUID
+     * @param entry Entry previously returned by {@link #getHistoryEntries(UUID, int, int)}
+     */
+    void removeHistoryEntry(UUID uuid, HistoryEntry entry);
+
+    /**
+     * Returns the stored favourite entry of a player matching the skin identifier.
+     *
+     * @param uuid       Players UUID
+     * @param identifier Skin identifier to search for
+     * @return The favourite entry or empty if the skin is not a favourite, favourites are disabled or storage lookup fails
+     */
+    Optional<FavouriteEntry> getFavourite(UUID uuid, SkinIdentifier identifier);
+
+    /**
+     * Returns the amount of favourites of a player.
+     * The result is capped at the configured favourite length.
+     *
+     * @param uuid Players UUID
+     * @return Amount of favourite entries, or 0 if favourites are disabled or storage lookup fails
+     */
+    int getFavouriteCount(UUID uuid);
+
+    /**
+     * Fetches a page of the favourite skins of a player. The newest entry comes first.
+     * The result is capped at the configured favourite length of the player.
+     *
+     * @param uuid  Players UUID
+     * @param skip  Amount of newest entries to skip, must not be negative
+     * @param limit Maximum amount of entries to return, must not be negative
+     * @return Favourite entries ordered from newest to oldest, empty if favourites are disabled or storage lookup fails
+     * @throws IllegalArgumentException If skip or limit is negative
+     */
+    List<FavouriteEntry> getFavouriteEntries(UUID uuid, int skip, int limit);
+
+    /**
+     * Adds a skin to the favourites of a player.
+     * The timestamp is assigned automatically.
+     * <br/>
+     * The entry is not added if favourites are disabled, or if the skin is already a favourite.
+     * Entries beyond the configured favourite length are removed.
+     *
+     * @param uuid       Players UUID
+     * @param identifier Skin identifier to add to the favourites
+     */
+    void addFavourite(UUID uuid, SkinIdentifier identifier);
+
+    /**
+     * Removes a skin from the favourites of a player, if it is a favourite.
+     *
+     * @param uuid       Players UUID
+     * @param identifier Skin identifier to remove from the favourites
+     */
+    void removeFavourite(UUID uuid, SkinIdentifier identifier);
 }

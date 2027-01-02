@@ -29,6 +29,8 @@ import net.skinsrestorer.api.connections.MineSkinAPI;
 import net.skinsrestorer.api.exception.DataRequestException;
 import net.skinsrestorer.api.exception.MineSkinException;
 import net.skinsrestorer.api.property.*;
+import net.skinsrestorer.api.storage.FavouriteEntry;
+import net.skinsrestorer.api.storage.HistoryEntry;
 import net.skinsrestorer.shared.api.SharedSkinApplier;
 import net.skinsrestorer.shared.commands.library.CommandHelpService;
 import net.skinsrestorer.shared.commands.library.PlayerSelector;
@@ -49,8 +51,6 @@ import net.skinsrestorer.shared.plugin.SRPlugin;
 import net.skinsrestorer.shared.storage.HardcodedSkins;
 import net.skinsrestorer.shared.storage.PlayerStorageImpl;
 import net.skinsrestorer.shared.storage.SkinStorageImpl;
-import net.skinsrestorer.shared.storage.model.player.FavouriteData;
-import net.skinsrestorer.shared.storage.model.player.HistoryData;
 import net.skinsrestorer.shared.subjects.SRCommandSender;
 import net.skinsrestorer.shared.subjects.SRPlayer;
 import net.skinsrestorer.shared.subjects.messages.ComponentHelper;
@@ -388,31 +388,31 @@ public final class SkinCommand {
             Optional<SRPlayer> targetPlayer = adapter.getPlayer(sender, target);
             String targetName = targetPlayer.map(SRPlayer::getName).orElseGet(target::toString);
 
-            Optional<HistoryData> latest = playerStorage.getTopOfHistory(target, 0);
+            Optional<HistoryEntry> latest = playerStorage.getTopOfHistory(target, 0);
             if (latest.isEmpty()) {
                 sender.sendMessage(Message.ERROR_NO_UNDO);
                 return;
             }
 
             boolean undoCurrent = playerStorage.getSkinIdOfPlayer(target)
-                    .filter(latest.get().getSkinIdentifier()::equals).isPresent();
-            Optional<HistoryData> historyData = undoCurrent ? playerStorage.getTopOfHistory(target, 1) : latest;
+                    .filter(latest.get().getIdentifier()::equals).isPresent();
+            Optional<HistoryEntry> historyData = undoCurrent ? playerStorage.getTopOfHistory(target, 1) : latest;
             if (historyData.isEmpty()) {
                 sender.sendMessage(Message.ERROR_NO_UNDO);
                 return;
             }
 
-            var appliedSkin = setSkin(sender, target, historyData.get().getSkinIdentifier().getIdentifier(), historyData.get().getSkinIdentifier().getSkinVariant(), false);
+            var appliedSkin = setSkin(sender, target, historyData.get().getIdentifier().getIdentifier(), historyData.get().getIdentifier().getSkinVariant(), false);
             if (appliedSkin.isEmpty()) {
                 return;
             }
             if (undoCurrent) {
-                playerStorage.removeFromHistory(target, latest.get());
+                playerStorage.removeHistoryEntry(target, latest.get());
             }
 
             sender.sendMessage(senderEqual(sender, target) ? Message.SUCCESS_SKIN_UNDO : Message.SUCCESS_SKIN_UNDO_OTHER,
                     Placeholder.unparsed("name", targetName),
-                    Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(historyData.get().getSkinIdentifier()))),
+                    Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(historyData.get().getIdentifier()))),
                     Placeholder.parsed("timestamp", SRHelpers.formatEpochSeconds(settings, historyData.get().getTimestamp(), sender.getLocale())),
                     Placeholder.component("skin_head", AdvancedConfig.emptyIfPlayerHeadChatObjectsDisabled(settings, Component.object(ObjectContents.playerHead()
                             .profileProperty(PlayerHeadObjectContents.property(SkinProperty.TEXTURES_NAME, appliedSkin.get().getValue(), appliedSkin.get().getSignature()))
@@ -435,19 +435,19 @@ public final class SkinCommand {
     private void onSkinHistoryOther(SRCommandSender sender, PlayerSelector selector) {
         metricsCounter.increment(MetricsCounter.CommandType.SKIN_HISTORY);
         for (UUID target : selector.resolve(sender)) {
-            List<HistoryData> historyDataList = playerStorage.getHistoryEntries(target, 0, Integer.MAX_VALUE);
+            List<HistoryEntry> historyDataList = playerStorage.getHistoryEntries(target, 0, Integer.MAX_VALUE);
             if (historyDataList.isEmpty()) {
                 sender.sendMessage(Message.ERROR_NO_HISTORY);
                 return;
             }
 
             sender.sendMessage(Message.DIVIDER);
-            for (HistoryData historyData : historyDataList) {
-                var resolvedSkin = skinStorage.getSkinDataByIdentifier(historyData.getSkinIdentifier()).orElse(HardcodedSkins.STEVE.getProperty());
+            for (HistoryEntry historyData : historyDataList) {
+                var resolvedSkin = skinStorage.getSkinDataByIdentifier(historyData.getIdentifier()).orElse(HardcodedSkins.STEVE.getProperty());
                 sender.sendMessage(Message.SUCCESS_HISTORY_LINE,
                         Placeholder.parsed("timestamp", SRHelpers.formatEpochSeconds(settings, historyData.getTimestamp(), sender.getLocale())),
-                        Placeholder.parsed("skin_id", historyData.getSkinIdentifier().getIdentifier()),
-                        Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(historyData.getSkinIdentifier()))),
+                        Placeholder.parsed("skin_id", historyData.getIdentifier().getIdentifier()),
+                        Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(historyData.getIdentifier()))),
                         Placeholder.component("skin_head", AdvancedConfig.emptyIfPlayerHeadChatObjectsDisabled(settings, Component.object(ObjectContents.playerHead()
                                 .profileProperty(PlayerHeadObjectContents.property(SkinProperty.TEXTURES_NAME, resolvedSkin.getValue(), resolvedSkin.getSignature()))
                                 .build()))));
@@ -485,9 +485,9 @@ public final class SkinCommand {
             }
 
             var resolvedSkin = skinStorage.getSkinDataByIdentifier(currentSkin.get()).orElse(HardcodedSkins.STEVE.getProperty());
-            Optional<FavouriteData> favouriteData = playerStorage.getFavouriteData(target, currentSkin.get());
+            Optional<FavouriteEntry> favouriteData = playerStorage.getFavourite(target, currentSkin.get());
             if (favouriteData.isPresent()) {
-                playerStorage.removeFavourite(target, favouriteData.get().getSkinIdentifier());
+                playerStorage.removeFavourite(target, favouriteData.get().getIdentifier());
                 sender.sendMessage(senderEqual(sender, target) ? Message.SUCCESS_SKIN_UNFAVOURITE : Message.SUCCESS_SKIN_UNFAVOURITE_OTHER,
                         Placeholder.unparsed("name", targetName),
                         Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(currentSkin.get()))),
@@ -496,7 +496,7 @@ public final class SkinCommand {
                                 .profileProperty(PlayerHeadObjectContents.property(SkinProperty.TEXTURES_NAME, resolvedSkin.getValue(), resolvedSkin.getSignature()))
                                 .build()))));
             } else {
-                playerStorage.addFavourite(target, FavouriteData.of(SRHelpers.getEpochSecond(), currentSkin.get()));
+                playerStorage.addFavourite(target, currentSkin.get());
                 sender.sendMessage(senderEqual(sender, target) ? Message.SUCCESS_SKIN_FAVOURITE : Message.SUCCESS_SKIN_FAVOURITE_OTHER,
                         Placeholder.unparsed("name", targetName),
                         Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(currentSkin.get()))),
@@ -526,19 +526,19 @@ public final class SkinCommand {
         }
 
         for (UUID target : selector.resolve(sender)) {
-            List<FavouriteData> favouriteDataList = playerStorage.getFavouriteEntries(target, 0, Integer.MAX_VALUE);
+            List<FavouriteEntry> favouriteDataList = playerStorage.getFavouriteEntries(target, 0, Integer.MAX_VALUE);
             if (favouriteDataList.isEmpty()) {
                 sender.sendMessage(Message.ERROR_NO_FAVOURITES);
                 return;
             }
 
             sender.sendMessage(Message.DIVIDER);
-            for (FavouriteData favouriteData : favouriteDataList) {
-                var resolvedSkin = skinStorage.getSkinDataByIdentifier(favouriteData.getSkinIdentifier()).orElse(HardcodedSkins.STEVE.getProperty());
+            for (FavouriteEntry favouriteData : favouriteDataList) {
+                var resolvedSkin = skinStorage.getSkinDataByIdentifier(favouriteData.getIdentifier()).orElse(HardcodedSkins.STEVE.getProperty());
                 sender.sendMessage(Message.SUCCESS_FAVOURITES_LINE,
                         Placeholder.parsed("timestamp", SRHelpers.formatEpochSeconds(settings, favouriteData.getTimestamp(), sender.getLocale())),
-                        Placeholder.parsed("skin_id", favouriteData.getSkinIdentifier().getIdentifier()),
-                        Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(favouriteData.getSkinIdentifier()))),
+                        Placeholder.parsed("skin_id", favouriteData.getIdentifier().getIdentifier()),
+                        Placeholder.component("skin", ComponentHelper.convertJsonToComponent(skinStorage.resolveSkinName(favouriteData.getIdentifier()))),
                         Placeholder.component("skin_head", AdvancedConfig.emptyIfPlayerHeadChatObjectsDisabled(settings, Component.object(ObjectContents.playerHead()
                                 .profileProperty(PlayerHeadObjectContents.property(SkinProperty.TEXTURES_NAME, resolvedSkin.getValue(), resolvedSkin.getSignature()))
                                 .build()))));
@@ -603,7 +603,7 @@ public final class SkinCommand {
 
             // If someone else sets your skin, it shouldn't be in your /skin undo
             if (insertHistory && targetPlayer.isPresent() && senderEqual(sender, target)) {
-                playerStorage.pushToHistory(target, HistoryData.of(SRHelpers.getEpochSecond(), optional.get().getIdentifier()));
+                playerStorage.addHistoryEntry(target, optional.get().getIdentifier());
             }
 
             return Optional.of(optional.get().getProperty());
