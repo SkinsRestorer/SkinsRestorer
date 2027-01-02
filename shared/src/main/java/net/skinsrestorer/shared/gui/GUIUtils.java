@@ -20,9 +20,9 @@ package net.skinsrestorer.shared.gui;
 import ch.jalu.configme.SettingsManager;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.skinsrestorer.api.property.SkinIdentifier;
+import net.skinsrestorer.api.storage.FavouriteEntry;
 import net.skinsrestorer.shared.config.GUIConfig;
 import net.skinsrestorer.shared.storage.PlayerStorageImpl;
-import net.skinsrestorer.shared.storage.model.player.FavouriteData;
 import net.skinsrestorer.shared.subjects.SRPlayer;
 import net.skinsrestorer.shared.subjects.messages.ComponentString;
 import net.skinsrestorer.shared.subjects.messages.Message;
@@ -79,10 +79,10 @@ public final class GUIUtils {
                             textureHash = settings.getProperty(GUIConfig.NOT_UNLOCKED_SKIN);
                         }
 
-                        Optional<FavouriteData> favouriteData;
+                        Optional<FavouriteEntry> favouriteData;
                         if (canSetSkin) {
                             lore.add(locale.getMessageRequired(player, Message.SKINSMENU_SELECT_SKIN));
-                            favouriteData = playerStorage.getFavouriteData(player.getUniqueId(), base.skinIdentifier());
+                            favouriteData = playerStorage.getFavourite(player.getUniqueId(), base.skinIdentifier());
                             if (favouriteData.isPresent()) {
                                 lore.add(locale.getMessageRequired(player, Message.SKINSMENU_REMOVE_FAVOURITE_LORE));
                             } else {

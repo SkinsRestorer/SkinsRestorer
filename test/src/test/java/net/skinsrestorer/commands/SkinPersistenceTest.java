@@ -173,8 +173,8 @@ class SkinPersistenceTest {
 
     @Test
     void failedUndoLeavesBothHistoryEntriesAvailableForRetry() {
-        players.pushToHistory(id, HistoryData.of(10, SkinIdentifier.ofCustom("unavailable")));
-        players.pushToHistory(id, HistoryData.of(20, initial));
+        storage.addPlayerHistory(id, HistoryData.of(10, SkinIdentifier.ofCustom("unavailable")));
+        storage.addPlayerHistory(id, HistoryData.of(20, initial));
         run("skin undo");
 
         assertEquals(List.of(Message.NOT_PREMIUM), messages(player));
